@@ -17,28 +17,8 @@ export function money(value: number, digits = 2): string {
   return formatter(digits, false).format(value)
 }
 
-export function signedMoney(value: number, digits = 4): string {
-  return formatter(digits, true).format(value)
-}
-
-/** A decimal rate, such as 0.06, formatted as 6.00%. */
-export function percent(decimal: number, digits = 2): string {
-  return `${formatter(digits, false).format(decimal * 100)}%`
-}
-
-/** A percent already expressed in percentage points, such as 6 formatted as 6.00%. */
-export function points(percentValue: number, digits = 2): string {
-  return `${formatter(digits, false).format(percentValue)}%`
-}
-
-export function yearLabel(years: number): string {
-  if (Math.abs(years - 0.5) < 1e-9) return '6 months'
-  if (Number.isInteger(years)) return years === 1 ? '1 year' : `${years} years`
-  return `${years.toFixed(1)} years`
-}
-
-export function basisPoints(bps: number): string {
-  const amount = Math.abs(bps)
-  const unit = amount === 1 ? 'basis point' : 'basis points'
-  return `${amount} ${unit}`
+/** The yearly growth factor 1 + yield, such as 1.05, without trailing zeros. */
+export function factor(yieldPct: number): string {
+  const text = (1 + yieldPct / 100).toFixed(4)
+  return text.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 }

@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "plain-bond",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "preview", "--outDir", "C:/Users/user/AppData/Local/Temp/claude/s/345313937748/scratchpad/dist", "--port", "5173", "--strictPort"],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5173"],
       "port": 5173
     }
   ]
