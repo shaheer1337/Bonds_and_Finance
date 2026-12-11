@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CurveChart } from '../stage/CurveChart.tsx'
+import { GuideBuilder } from './Guide.tsx'
 import { grade, readNumber } from './grade.ts'
 import { QUESTIONS } from './questions.tsx'
 import type { Question } from './questions.tsx'
@@ -10,9 +11,17 @@ type Result = { response: number; correct: boolean }
  * Test yourself: one question at a time. After checking, the reader sees
  * whether they were right and why, in words, math and a chart.
  */
-export function Quiz({ onLeave }: { onLeave: () => void }) {
+export function Quiz({
+  onLeave,
+  questions: list = QUESTIONS,
+  leaveLabel = 'Back to the playground',
+}: {
+  onLeave: () => void
+  questions?: Question[]
+  leaveLabel?: string
+}) {
   const [index, setIndex] = useState(0)
-  const [results, setResults] = useState<(Result | null)[]>(() => QUESTIONS.map(() => null))
+  const [results, setResults] = useState<(Result | null)[]>(() => list.map(() => null))
   const [done, setDone] = useState(false)
 
   if (done) {
@@ -21,10 +30,10 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
       <div className="quiz">
         <p className="kicker">Your score</p>
         <h1>
-          {score} of {QUESTIONS.length}
+          {score} of {list.length}
         </h1>
         <ul className="score-list">
-          {QUESTIONS.map((q, i) => (
+          {list.map((q, i) => (
             <li key={q.id} className={results[i]?.correct ? 'good' : 'bad'}>
               <span className="score-mark" aria-hidden="true">
                 {results[i]?.correct ? '✓' : '✗'}
@@ -46,7 +55,7 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
           <button
             type="button"
             onClick={() => {
-              setResults(QUESTIONS.map(() => null))
+              setResults(list.map(() => null))
               setIndex(0)
               setDone(false)
             }}
@@ -54,23 +63,23 @@ export function Quiz({ onLeave }: { onLeave: () => void }) {
             Try again
           </button>
           <button type="button" className="pill-fill" onClick={onLeave}>
-            Back to the playground
+            {leaveLabel}
           </button>
         </div>
       </div>
     )
   }
 
-  const question = QUESTIONS[index]
-  const last = index === QUESTIONS.length - 1
+  const question = list[index]
+  const last = index === list.length - 1
   return (
     <div className="quiz">
       <div className="quiz-head">
         <p className="kicker">
-          Question {index + 1} of {QUESTIONS.length} · {question.topic}
+          Question {index + 1} of {list.length} · {question.topic}
         </p>
         <div className="quiz-bar" aria-hidden="true">
-          {QUESTIONS.map((q, i) => (
+          {list.map((q, i) => (
             <span key={q.id} className={results[i] ? (results[i]?.correct ? 'good' : 'bad') : i === index ? 'here' : ''} />
           ))}
         </div>
@@ -107,6 +116,7 @@ function QuestionCard({
   const [picked, setPicked] = useState<number | null>(result?.response ?? null)
   const [typed, setTyped] = useState(result && question.kind === 'fill' ? String(result.response) : '')
   const [problem, setProblem] = useState<string | null>(null)
+  const [guiding, setGuiding] = useState(false)
   const checked = result != null
 
   function check() {
@@ -161,6 +171,7 @@ function QuestionCard({
 
       {question.kind === 'fill' ? (
         <div className="fill">
+          {question.prefix ? <span className="fill-unit">{question.prefix}</span> : null}
           <input
             className={problem ? 'fill-box invalid' : 'fill-box'}
             type="text"
@@ -179,7 +190,22 @@ function QuestionCard({
             }}
           />
           {question.unit ? <span className="fill-unit">{question.unit}</span> : null}
+          {question.guide && !checked && !guiding ? (
+            <button type="button" className="hint-btn" onClick={() => setGuiding(true)}>
+              Build it step by step
+            </button>
+          ) : null}
         </div>
+      ) : null}
+
+      {question.guide && guiding && !checked ? (
+        <GuideBuilder
+          guide={question.guide}
+          onFinish={(value) => {
+            setTyped(String(Number(value.toFixed(2))))
+            setProblem(null)
+          }}
+        />
       ) : null}
 
       {question.kind === 'place' && question.curve ? (
@@ -188,7 +214,8 @@ function QuestionCard({
             terms={{ ...question.curve, yieldPct: picked ?? 0 }}
             hideDot={picked == null}
             hideLabel={!checked}
-            showFace
+            showFace={question.targetPrice == null}
+            target={question.targetPrice != null ? { price: question.targetPrice, cross: checked } : null}
             onYield={checked ? undefined : (yieldPct) => setPicked(yieldPct)}
             marker={checked ? { yieldPct: question.answer, tone: 'good', label: `Answer: ${question.answerText}` } : null}
           />
@@ -214,6 +241,15 @@ function QuestionCard({
           <p className="why">{question.explain}</p>
           {question.math ? <div className="why-math">{question.math}</div> : null}
           {question.visual ? <div className="why-visual">{question.visual}</div> : null}
+          {question.guide && !result.correct ? (
+            guiding ? (
+              <GuideBuilder guide={question.guide} />
+            ) : (
+              <button type="button" className="hint-btn" onClick={() => setGuiding(true)}>
+                Walk through it step by step
+              </button>
+            )
+          ) : null}
         </div>
       )}
     </div>

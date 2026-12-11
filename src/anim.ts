@@ -5,13 +5,33 @@ function reducedMotion(): boolean {
 }
 
 /**
- * Follows a set of target numbers, easing toward them frame by frame. Every
- * chart draws from these eased values, so a slider drag, a scene change or a
- * new beat all glide instead of jumping. `tau` is the time constant in seconds.
+ * One step of a critically damped spring: the value accelerates toward the
+ * target and slows as it arrives, without overshooting. Its speed carries
+ * over when the target moves, so a slider drag gives one smooth glide rather
+ * than a jerk on every tick. Large steps are split up so slow frames stay
+ * stable.
+ */
+export function springStep(x: number, v: number, target: number, omega: number, dt: number): [number, number] {
+  const parts = Math.max(1, Math.ceil(dt / (1 / 240)))
+  const h = dt / parts
+  for (let i = 0; i < parts; i += 1) {
+    const accel = omega * omega * (target - x) - 2 * omega * v
+    v += accel * h
+    x += v * h
+  }
+  return [x, v]
+}
+
+/**
+ * Follows a set of target numbers on a spring: a slow start, a smooth glide
+ * and a slow settle. Every chart draws from these values, so a slider drag, a
+ * scene change or a new beat all glide instead of jumping. `tau` sets the
+ * pace in seconds; smaller is quicker.
  */
 export function useSmooth<T extends Record<string, number>>(target: T, tau = 0.16): T {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const current = useRef<T>({ ...target })
+  const speed = useRef<Record<string, number>>({})
   const goal = useRef<T>(target)
   const frame = useRef(0)
   goal.current = target
@@ -22,25 +42,29 @@ export function useSmooth<T extends Record<string, number>>(target: T, tau = 0.1
   useEffect(() => {
     if (reducedMotion()) {
       current.current = { ...goal.current }
+      speed.current = {}
       redraw()
       return
     }
+    const omega = 1.1 / tau
     let last = performance.now()
     const step = (now: number) => {
-      const dt = Math.min(0.5, (now - last) / 1000)
+      const dt = Math.min(0.25, (now - last) / 1000)
       last = now
-      const pull = 1 - Math.exp(-dt / tau)
       const next = { ...current.current }
       let moving = false
-      for (const name of Object.keys(goal.current) as (keyof T)[]) {
+      for (const name of Object.keys(goal.current) as (keyof T & string)[]) {
         const want = goal.current[name]
         const have = next[name] ?? want
-        const gap = want - have
-        if (Math.abs(gap) > 1e-4 * Math.max(1, Math.abs(want))) {
-          next[name] = (have + gap * pull) as T[keyof T]
-          moving = true
-        } else {
+        const [x, v] = springStep(have, speed.current[name] ?? 0, want, omega, dt)
+        const scale = Math.max(1, Math.abs(want))
+        if (Math.abs(want - x) < 1e-4 * scale && Math.abs(v) < 1e-3 * scale) {
           next[name] = want
+          speed.current[name] = 0
+        } else {
+          next[name] = x as T[keyof T & string]
+          speed.current[name] = v
+          moving = true
         }
       }
       current.current = next

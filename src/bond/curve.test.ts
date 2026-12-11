@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { grown, payments, price } from './curve.ts'
+import { currentYield, grown, payments, price, solveYield } from './curve.ts'
 import { priceBond } from './math.ts'
 
 describe('price', () => {
@@ -44,5 +44,34 @@ describe('payments', () => {
   it('repay the face only at maturity', () => {
     const rows = payments({ yieldPct: 4, years: 3, couponPct: 5 })
     expect(rows.map((row) => row.amount)).toEqual([5, 5, 105])
+  })
+})
+
+describe('solveYield', () => {
+  it('finds the yield that reproduces the price', () => {
+    for (const shape of [
+      { years: 5, couponPct: 6 },
+      { years: 1, couponPct: 0 },
+      { years: 30, couponPct: 3 },
+    ]) {
+      for (const yieldPct of [0.5, 4, 7.25, 11]) {
+        const target = price({ ...shape, yieldPct })
+        expect(solveYield(target, shape)).toBeCloseTo(yieldPct, 6)
+      }
+    }
+  })
+
+  it('gives the coupon rate for a bond priced at $100', () => {
+    expect(solveYield(100, { years: 10, couponPct: 6 })).toBeCloseTo(6, 6)
+  })
+
+  it('returns null for a price no yield can produce', () => {
+    expect(solveYield(200, { years: 5, couponPct: 6 })).toBeNull()
+  })
+})
+
+describe('currentYield', () => {
+  it('divides the coupon by the price', () => {
+    expect(currentYield(6, 120)).toBeCloseTo(5, 9)
   })
 })

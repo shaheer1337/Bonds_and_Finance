@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { price } from '../bond/curve.ts'
+import { currentYield, price, solveYield } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
-import { money } from '../format.ts'
+import { usd } from '../format.ts'
 import { CurveChart } from '../stage/CurveChart.tsx'
 import { C, EqLine, F, Frac, M, Op, P, Pow, Y } from '../stage/Formula.tsx'
 import { TimeChart } from '../stage/TimeChart.tsx'
+import type { Guide } from './Guide.tsx'
 import type { Gradable } from './grade.ts'
 
 export type Question = Gradable & {
@@ -13,10 +14,18 @@ export type Question = Gradable & {
   prompt: ReactNode
   /** Options for multiple choice. */
   options?: string[]
-  /** Unit shown after the box for typed answers. */
+  /** Shown before the box for typed answers, such as $. */
+  prefix?: string
+  /** Shown after the box for typed answers. */
   unit?: string
+  /** A step-by-step build-up for number questions. */
+  guide?: Guide
   /** The curve to click on, for place-on-the-graph questions. */
   curve?: Terms
+  /** A price drawn as a flat line on the curve. */
+  targetPrice?: number
+  /** The deep dive this question belongs to. Left out of the walkthrough quiz. */
+  deck?: string
   /** The answer as the reader should see it. */
   answerText: string
   /** Why, in words. */
@@ -27,25 +36,26 @@ export type Question = Gradable & {
   visual?: ReactNode
 }
 
-const p = (terms: Terms) => money(price(terms), 2)
+const p = (terms: Terms) => usd(price(terms), 2)
 const change = (before: Terms, after: Terms) => ((price(after) / price(before) - 1) * 100).toFixed(1)
 
 const twoYear = { yieldPct: 5, years: 2, couponPct: 0 }
 const twentyYear = { yieldPct: 5, years: 20, couponPct: 0 }
 const halfYield = (2 ** (1 / 10) - 1) * 100
+const placeYtm = solveYield(92, { years: 10, couponPct: 5 }) ?? 6.09
 
 export const QUESTIONS: Question[] = [
   {
     id: 'rise',
     topic: 'Yield',
     kind: 'choice',
-    prompt: 'A bond promises 100 in one year. Yields rise. What happens to its price today?',
+    prompt: 'A bond will pay you $100 in one year. Yields rise. What happens to its price today?',
     options: ['It rises', 'It falls', 'It stays the same'],
     answer: 1,
     answerText: 'It falls',
     explain: (
       <>
-        The 100 is fixed. A higher <Y /> means buyers want a bigger reward for waiting, and the only way to get it is to
+        The $100 is fixed. A higher <Y /> means buyers want a bigger reward for waiting, and the only way to get it is to
         pay less today.
       </>
     ),
@@ -58,17 +68,33 @@ export const QUESTIONS: Question[] = [
         <span className="eq-note">a bigger bottom means a smaller price</span>
       </EqLine>
     ),
-    visual: <CurveChart terms={{ yieldPct: 7, years: 1, couponPct: 0 }} ghost={null} />,
+    visual: <CurveChart terms={{ yieldPct: 7, years: 1, couponPct: 0 }} />,
   },
   {
     id: 'one-year-price',
     topic: 'Price',
     kind: 'fill',
-    prompt: 'A 1-year zero-coupon bond pays 100 at maturity and yields 5%. What is its price today?',
-    unit: 'per 100',
+    prompt: 'A 1-year zero-coupon bond pays $100 at maturity and yields 5%. What is its price today?',
+    prefix: '$',
     answer: 95.24,
     tolerance: 0.05,
-    answerText: '95.24',
+    answerText: '$95.24',
+    guide: {
+      years: 1,
+      rows: ['Value of the $100'],
+      cells: [
+        { col: 1, row: 0, value: 100, prompt: 'What do you receive in 1 year?', hint: 'The bond repays its face value at maturity.' },
+        {
+          col: 0,
+          row: 0,
+          value: 95.24,
+          via: '÷ 1.05',
+          prompt: 'What is that $100 worth today?',
+          hint: 'Undo one year of 5% growth: divide by 1.05 (divide, do not subtract).',
+          how: '100 ÷ 1.05 = 95.24',
+        },
+      ],
+    },
     explain: (
       <>
         The <P>price</P> has to grow by 5% in one year and land on <F />. Work backwards: divide 100 by 1.05.
@@ -81,7 +107,7 @@ export const QUESTIONS: Question[] = [
         <span className="num">
           <Frac top={<F />} bottom={<Y>1.05</Y>} />
           <Op>=</Op>
-          <P>95.24</P>
+          <P>$95.24</P>
         </span>
       </EqLine>
     ),
@@ -91,14 +117,39 @@ export const QUESTIONS: Question[] = [
     id: 'two-year-price',
     topic: 'Maturity',
     kind: 'fill',
-    prompt: 'A 2-year zero-coupon bond yields 10%. What is its price today?',
-    unit: 'per 100',
+    prompt: 'A 2-year zero-coupon bond pays $100 at maturity and yields 10%. What is its price today?',
+    prefix: '$',
     answer: 82.64,
     tolerance: 0.05,
-    answerText: '82.64',
+    answerText: '$82.64',
+    guide: {
+      years: 2,
+      rows: ['Value of the $100'],
+      cells: [
+        { col: 2, row: 0, value: 100, prompt: 'What do you receive at maturity, in year 2?', hint: 'The bond repays its face value at maturity.' },
+        {
+          col: 1,
+          row: 0,
+          value: 90.91,
+          via: '÷ 1.10',
+          prompt: 'What is that $100 worth one year earlier, in year 1?',
+          hint: 'Undo one year of 10% growth: divide by 1.10.',
+          how: '100 ÷ 1.10 = 90.91',
+        },
+        {
+          col: 0,
+          row: 0,
+          value: 82.64,
+          via: '÷ 1.10',
+          prompt: 'And today, one more year earlier?',
+          hint: 'Undo another year of growth: divide your year-1 value, $90.91, by 1.10.',
+          how: '90.91 ÷ 1.10 = 82.64. That is the same as 100 ÷ 1.10².',
+        },
+      ],
+    },
     explain: (
       <>
-        Two years of growth means multiplying by 1.10 twice. So divide the <F /> by 1.10 twice, which is 1.10² = 1.21.
+        Two years of growth means multiplying by 1.10 twice. So divide the <F /> by 1.10 twice, which is the same as dividing by 1.10² = 1.21.
         A common slip is dividing by 1.20 (adding the yield twice instead of compounding it).
       </>
     ),
@@ -111,7 +162,7 @@ export const QUESTIONS: Question[] = [
           <Op>=</Op>
           <Frac top={<F />} bottom="1.21" />
           <Op>=</Op>
-          <P>82.64</P>
+          <P>$82.64</P>
         </span>
       </EqLine>
     ),
@@ -147,19 +198,21 @@ export const QUESTIONS: Question[] = [
         </EqLine>
       </>
     ),
-    visual: <CurveChart terms={{ ...twentyYear, yieldPct: 6 }} ghost={{ terms: { ...twoYear, yieldPct: 6 }, label: '2 years', dot: true }} />,
+    visual: (
+      <CurveChart terms={{ ...twentyYear, yieldPct: 6 }} label="20 years" ghost={{ terms: { ...twoYear, yieldPct: 6 }, label: '2 years', dot: true }} />
+    ),
   },
   {
     id: 'coupon-below',
     topic: 'Coupon',
     kind: 'choice',
     prompt: 'A 10-year bond pays a 4% coupon. The market yield is 6%. Its price is…',
-    options: ['Above 100', 'Exactly 100', 'Below 100'],
+    options: ['Above $100', 'Exactly $100', 'Below $100'],
     answer: 2,
-    answerText: 'Below 100',
+    answerText: 'Below $100',
     explain: (
       <>
-        The <C>coupon</C> pays 4 a year, but buyers want 6% a year. To make up the shortfall, they pay less than 100 now
+        The <C>coupon</C> pays $4 a year, but buyers want 6% a year. To make up the shortfall, they pay less than $100 now
         and collect the difference at maturity. That is a discount bond.
       </>
     ),
@@ -176,7 +229,7 @@ export const QUESTIONS: Question[] = [
     id: 'par-place',
     topic: 'Coupon',
     kind: 'place',
-    prompt: 'This is a 10-year bond with a 6% coupon. Click the yield at which its price is exactly 100.',
+    prompt: 'This is a 10-year bond with a 6% coupon. Click the yield at which its price is exactly $100.',
     curve: { yieldPct: 0, years: 10, couponPct: 6 },
     answer: 6,
     tolerance: 0.3,
@@ -199,42 +252,120 @@ export const QUESTIONS: Question[] = [
     id: 'final-payment',
     topic: 'Coupon',
     kind: 'choice',
-    prompt: 'A 5-year bond pays a 5% coupon. How much does it pay in its final year, per 100 of face value?',
-    options: ['5', '100', '105'],
+    prompt: 'A 5-year bond with a $100 face value pays a 5% coupon. How much does it pay in its final year?',
+    options: ['$5', '$100', '$105'],
     answer: 2,
-    answerText: '105',
+    answerText: '$105',
     explain: (
       <>
-        In the final year you get the last <C>coupon</C> (5) and your <F /> back, both on the same date.
+        In the final year you get the last <C>coupon</C> ($5) and your <F /> back, both on the same date.
       </>
     ),
     math: (
       <EqLine>
         <span className="num">
-          <C>5</C> + <F /> = 105
+          <C>$5</C> + <F /> = $105
         </span>
       </EqLine>
     ),
     visual: <TimeChart terms={{ yieldPct: 5, years: 5, couponPct: 5 }} layers={{ face: true, coupons: true, years: true, values: true, end: 'maturity' }} />,
   },
   {
+    id: 'two-year-coupon',
+    topic: 'Coupon',
+    kind: 'fill',
+    prompt: 'A 2-year bond with a $100 face value pays a 5% coupon every year. The yield is 5%. What is its price today?',
+    prefix: '$',
+    answer: 100,
+    tolerance: 0.05,
+    answerText: '$100.00',
+    guide: {
+      years: 2,
+      rows: ['Cash paid', 'Worth today'],
+      cells: [
+        { col: 1, row: 0, value: 5, prompt: 'How much cash do you get in year 1?', hint: 'The coupon is 5% of the $100 face value.' },
+        {
+          col: 2,
+          row: 0,
+          value: 105,
+          prompt: 'And in year 2, the final year?',
+          hint: 'The final year pays the last coupon and the face value.',
+          how: '$5 coupon + $100 face value = $105',
+        },
+        {
+          col: 1,
+          row: 1,
+          value: 4.76,
+          via: '÷ 1.05',
+          prompt: 'What is the year-1 cash worth today?',
+          hint: 'It is one year away: divide by 1.05 once.',
+          how: '5 ÷ 1.05 = 4.76',
+        },
+        {
+          col: 2,
+          row: 1,
+          value: 95.24,
+          via: '÷ 1.05²',
+          prompt: 'What is the year-2 cash worth today?',
+          hint: 'It is two years away: divide by 1.05 twice, which is 105 ÷ 1.1025.',
+          how: '105 ÷ 1.05² = 95.24',
+        },
+        {
+          col: 0,
+          row: 1,
+          value: 100,
+          via: 'add',
+          prompt: 'So what is the price today?',
+          hint: 'The price is what all the payments are worth today, added up.',
+          how: '4.76 + 95.24 = 100.00',
+        },
+      ],
+    },
+    explain: (
+      <>
+        Price every payment by dividing it by (1 + <Y />) once for each year you wait, then add them up. The answer is
+        exactly <F /> because the <C>coupon</C> equals the <Y />.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <P />
+          <Op>=</Op>
+          <Frac top={<C>5</C>} bottom={<Y>1.05</Y>} />
+          <Op>+</Op>
+          <Frac top={<>105</>} bottom={<Pow base={<Y>1.05</Y>} exp={<M>2</M>} />} />
+          <Op>=</Op>
+          4.76 + 95.24 = <P>$100.00</P>
+        </span>
+      </EqLine>
+    ),
+    visual: (
+      <TimeChart
+        terms={{ yieldPct: 5, years: 2, couponPct: 5 }}
+        layers={{ face: true, coupons: true, discount: true, values: true, price: 'value', stack: true, years: true, end: 'maturity' }}
+      />
+    ),
+  },
+  {
     id: 'coupon-cash',
     topic: 'Coupon',
     kind: 'fill',
-    prompt: 'A bond has a 3.5% coupon rate. How much does it pay each year, per 100 of face value?',
+    prompt: 'A bond with a $100 face value has a 3.5% coupon rate. How much does it pay you each year?',
+    prefix: '$',
     answer: 3.5,
     tolerance: 0.001,
-    answerText: '3.5',
+    answerText: '$3.50',
     explain: (
       <>
-        The <C>coupon rate</C> is a percentage of the 100 face value: 3.5% of 100 is 3.5. It does not depend on the price
+        The <C>coupon rate</C> is a percentage of the face value: 3.5% of $100 is $3.50. It does not depend on the price
         or the yield.
       </>
     ),
     math: (
       <EqLine>
         <span className="num">
-          <C>3.5%</C> × <F /> = <C>3.5</C>
+          <C>3.5%</C> × <F /> = <C>$3.50</C>
         </span>
       </EqLine>
     ),
@@ -243,14 +374,14 @@ export const QUESTIONS: Question[] = [
     id: 'half-place',
     topic: 'Maturity',
     kind: 'place',
-    prompt: 'This is a 10-year zero-coupon bond. Click the yield at which its price is 50.',
+    prompt: 'This is a 10-year zero-coupon bond that pays $100 at maturity. Click the yield at which its price is $50.',
     curve: { yieldPct: 0, years: 10, couponPct: 0 },
     answer: Math.round(halfYield * 100) / 100,
     tolerance: 0.35,
     answerText: `${halfYield.toFixed(2)}%`,
     explain: (
       <>
-        A price of 50 means the money doubles to <F /> over 10 years. Doubling in 10 years takes about 7.2% a year. The
+        A price of $50 means the money doubles to <F /> over 10 years. Doubling in 10 years takes about 7.2% a year. The
         "rule of 72" gives the same estimate: 72 ÷ 10 ≈ 7.2.
       </>
     ),
@@ -258,7 +389,7 @@ export const QUESTIONS: Question[] = [
       <>
         <EqLine>
           <span className="num">
-            <Frac top={<F />} bottom={<Pow base={<span>(1 + <Y>y</Y>)</span>} exp={<M>10</M>} />} /> = 50 → (1 + <Y>y</Y>)
+            <Frac top={<F />} bottom={<Pow base={<span>(1 + <Y>y</Y>)</span>} exp={<M>10</M>} />} /> = $50 → (1 + <Y>y</Y>)
             <sup>10</sup> = 2
           </span>
         </EqLine>
@@ -275,7 +406,7 @@ export const QUESTIONS: Question[] = [
     topic: 'Coupon',
     kind: 'choice',
     prompt: 'At the same yield and maturity, a bond with a coupon costs more than one without. Why?',
-    options: ['The 100 at maturity is bigger', 'You receive extra cash before maturity', 'Coupons lower the yield'],
+    options: ['The $100 at maturity is bigger', 'You receive extra cash before maturity', 'Coupons lower the yield'],
     answer: 1,
     answerText: 'You receive extra cash before maturity',
     explain: (
@@ -287,8 +418,110 @@ export const QUESTIONS: Question[] = [
     visual: (
       <CurveChart
         terms={{ yieldPct: 5, years: 10, couponPct: 5 }}
+        label="5% coupon"
         ghost={{ terms: { yieldPct: 5, years: 10, couponPct: 0 }, label: 'No coupon', dot: true }}
       />
+    ),
+  },
+  // ── Deep dive: finding the yield ──────────────────────────
+  {
+    id: 'ytm-place',
+    deck: 'yield',
+    topic: 'Yield',
+    kind: 'place',
+    prompt: 'A 10-year bond pays a 5% coupon and costs $92. Click its yield to maturity.',
+    curve: { yieldPct: 0, years: 10, couponPct: 5 },
+    targetPrice: 92,
+    answer: Math.round(placeYtm * 100) / 100,
+    tolerance: 0.3,
+    answerText: `${placeYtm.toFixed(2)}%`,
+    explain: (
+      <>
+        The yield to maturity is where the bond's curve crosses the <P>price</P> you pay. At $92, below $100, it has to be
+        above the 5% <C>coupon</C>.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <P>$92</P> = <Frac top={<C>5</C>} bottom={<span>1 + <Y>y</Y></span>} /> + … +{' '}
+          <Frac top={<>105</>} bottom={<Pow base={<span>(1 + <Y>y</Y>)</span>} exp={<M>10</M>} />} /> → <Y>y</Y> ={' '}
+          {placeYtm.toFixed(2)}%
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'guess-direction',
+    deck: 'yield',
+    topic: 'Yield',
+    kind: 'choice',
+    prompt: 'You are searching for a bond\'s yield. A guess of 6% gives a price of $102, but the bond costs $95. What should you try next?',
+    options: ['A higher yield', 'A lower yield', '6% is the answer'],
+    answer: 0,
+    answerText: 'A higher yield',
+    explain: (
+      <>
+        Your guess priced the bond too high. A higher <Y /> means a lower <P>price</P>, so raise the guess, then keep
+        halving the gap.
+      </>
+    ),
+    visual: <CurveChart terms={{ yieldPct: 6, years: 5, couponPct: 6.5 }} target={{ price: 95, cross: true }} />,
+  },
+  {
+    id: 'current-yield',
+    deck: 'yield',
+    topic: 'Yield',
+    kind: 'fill',
+    prompt: 'A bond pays a $6 coupon each year and costs $120. What is its current yield?',
+    unit: '%',
+    answer: 5,
+    tolerance: 0.05,
+    answerText: '5%',
+    explain: (
+      <>
+        Current yield is one year's <C>coupon</C> divided by the <P>price</P> you pay. It ignores what happens to the
+        price by maturity.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <C>$6</C> ÷ <P>$120</P> = 0.05 = {currentYield(6, 120).toFixed(0)}%
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'ytm-vs-current',
+    deck: 'yield',
+    topic: 'Yield',
+    kind: 'choice',
+    prompt: 'A bond costs $90 and repays $100 at maturity. Which is higher?',
+    options: ['Its current yield', 'Its yield to maturity', 'They are equal'],
+    answer: 1,
+    answerText: 'Its yield to maturity',
+    explain: (
+      <>
+        Current yield counts only the <C>coupons</C>. YTM also counts the $10 you gain as the price rises from $90 to{' '}
+        <F /> by maturity, so it comes out higher.
+      </>
+    ),
+  },
+  {
+    id: 'par-ytm',
+    deck: 'yield',
+    topic: 'Yield',
+    kind: 'choice',
+    prompt: 'A bond with a 4% coupon costs exactly $100. What is its yield to maturity?',
+    options: ['3%', '4%', '5%'],
+    answer: 1,
+    answerText: '4%',
+    explain: (
+      <>
+        At $100 there is no gain or loss by maturity, so the only return is the <C>coupon</C>: YTM, current yield and
+        coupon rate are all 4%.
+      </>
     ),
   },
 ]

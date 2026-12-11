@@ -34,4 +34,4 @@ export const P = ({ children = 'Price' }: { children?: ReactNode }) => <span cla
 export const Y = ({ children = 'yield' }: { children?: ReactNode }) => <span className="tone-yield">{children}</span>
 export const M = ({ children = 'years' }: { children?: ReactNode }) => <span className="tone-maturity">{children}</span>
 export const C = ({ children = 'coupon' }: { children?: ReactNode }) => <span className="tone-coupon">{children}</span>
-export const F = ({ children = '100' }: { children?: ReactNode }) => <span className="tone-face">{children}</span>
+export const F = ({ children = '$100' }: { children?: ReactNode }) => <span className="tone-face">{children}</span>

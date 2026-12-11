@@ -9,6 +9,7 @@
   --yellow: #ffe14a;
   --gold: #f0ac5f;
   --teal: #5cd0b3;
+  --purple: #c48fe8;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --sans: "Source Sans 3", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, monospace;
@@ -198,8 +199,9 @@ h1 {
 
 .curve-chart .curve { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .curve-chart .curve-fill { fill: rgba(88, 196, 221, 0.07); }
-.curve-chart .ghost-curve { fill: none; stroke: #8a8a8a; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
-.curve-chart .ghost-tag { font-family: var(--sans); font-size: 13px; fill: #9a9a9a; }
+.curve-chart .ghost-curve { fill: none; stroke: var(--purple); stroke-width: 2.4; stroke-linecap: round; }
+.curve-chart .ghost-tag { font-family: var(--sans); font-size: 13px; fill: var(--purple); }
+.curve-chart .main-tag { font-family: var(--sans); font-size: 13px; fill: var(--blue); }
 .curve-chart .face-line { stroke: var(--gold); stroke-width: 1.2; stroke-dasharray: 3 6; opacity: 0.7; }
 .curve-chart .face-tag { fill: var(--gold); font-size: 13px; }
 .curve-chart .par-ring { fill: none; stroke: var(--green); stroke-width: 2; }
@@ -221,6 +223,8 @@ h1 {
 .slider.tone-yield { --accent: var(--yellow); }
 .slider.tone-maturity { --accent: var(--blue); }
 .slider.tone-coupon { --accent: var(--green); }
+.slider.tone-price { --accent: var(--teal); }
+.slider-prefix { margin-right: 2px; }
 .slider-top { display: flex; justify-content: space-between; align-items: baseline; }
 .slider-name { color: var(--muted); font-size: 0.95rem; }
 .slider-value { display: flex; align-items: baseline; font-family: var(--mono); font-size: 1.35rem; color: var(--accent); }
@@ -388,7 +392,7 @@ button.dot[aria-current='true'] { width: 24px; background: var(--ink); }
 .moves-change.up { color: var(--green); }
 .eq-note { font-family: var(--sans); font-size: 0.7em; color: var(--muted); }
 .time-chart .pay-label { font-size: 12px; fill: #b9b9b9; }
-.curve-chart .ghost-dot { fill: #1c1c1c; stroke: #9a9a9a; stroke-width: 2; }
+.curve-chart .ghost-dot { fill: var(--purple); stroke: var(--bg); stroke-width: 2.5; }
 .curve-chart .marker line { stroke-width: 1.2; stroke-dasharray: 3 5; }
 .curve-chart .marker circle { fill: none; stroke-width: 2.5; }
 .curve-chart .marker text { font-family: var(--sans); font-size: 14px; }
@@ -462,3 +466,105 @@ button.link:hover { color: var(--ink); text-decoration: underline; transform: no
   .slider-value { font-size: 1.15rem; }
   .dock { padding: 8px 28px 12px; }
 }
+
+/* A scene opens on its question alone; the picture fades in with the first answer. */
+.visual, .controls, .formula { transition: opacity 0.6s var(--ease); }
+/* Hide at once (no fade-out of the next slide's content), and stop entrance
+   animations from overriding the hidden state. They replay on reveal. */
+.veiled, .veiled * { animation: none !important; }
+.veiled { opacity: 0; pointer-events: none; transition: none; }
+.time-chart .stack-note { font-family: var(--sans); font-size: 12px; fill: #8a8a8a; }
+.tone-purple { color: var(--purple); }
+.num.reveal { animation: rise 0.6s var(--ease); }
+
+/* ── Step-by-step builder ────────────────────────────────── */
+.hint-btn { margin-left: 8px; padding: 8px 16px; min-height: 36px; font-size: 0.92rem; color: var(--blue); border-color: rgba(88, 196, 221, 0.45); }
+.guide { margin-top: 18px; padding: 16px 18px; border: 1px solid #333; border-radius: 18px; background: #202020; animation: rise 0.5s var(--ease); }
+.guide-row { display: grid; grid-template-columns: 8.5rem repeat(var(--cols), minmax(0, 1fr)); gap: 10px; align-items: end; }
+.guide-row + .guide-row { margin-top: 8px; }
+.guide-row-name { color: var(--muted); font-size: 0.85rem; align-self: center; }
+.guide-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 120px; }
+.guide-cell.empty { min-height: 0; }
+.guide-cell.axis { min-height: 0; color: #7d7d7d; font-size: 0.85rem; border-top: 1px solid #444; padding-top: 6px; }
+.guide-via { font-family: var(--mono); font-size: 0.8rem; color: var(--yellow); }
+.guide-value { font-family: var(--mono); font-size: 1rem; color: #9a9a9a; }
+.guide-cell.done .guide-value { color: var(--ink); animation: rise 0.5s var(--ease); }
+.guide-cell.active .guide-value { color: var(--blue); }
+.guide-bar-area { display: flex; align-items: flex-end; width: 44px; height: 80px; }
+.guide-bar { width: 100%; border-radius: 4px 4px 0 0; border: 1.5px dashed #555; transition: height 0.7s var(--ease), background 0.4s ease; }
+.guide-cell.active .guide-bar { border-color: var(--blue); }
+.guide-cell.done .guide-bar { border: none; background: var(--gold); }
+.guide-cell.done .guide-bar.worth { background: var(--teal); }
+.guide-ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid #333; animation: rise 0.5s var(--ease); }
+.guide-prompt { margin: 0 0 10px; font-size: 1.05rem; }
+.guide-step { display: block; margin-bottom: 2px; color: var(--blue); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.guide-answer { display: flex; align-items: baseline; gap: 10px; }
+.fill-box.small { width: 8rem; font-size: 1.1rem; padding: 7px 12px; }
+.guide-note { margin: 8px 0 0; color: var(--yellow); }
+.guide-note.how { color: var(--teal); font-family: var(--mono); }
+.guide-hint { margin: 8px 0 0; color: var(--blue); animation: rise 0.4s var(--ease); }
+
+/* ── Yield deep dive ─────────────────────────────────────── */
+.curve-chart .target-line { stroke: var(--teal); stroke-width: 1.6; stroke-dasharray: 6 6; }
+.curve-chart .target-tag { font-family: var(--sans); font-size: 13px; fill: var(--teal); }
+.curve-chart .cross line { stroke: var(--yellow); stroke-width: 1.2; stroke-dasharray: 3 5; }
+.curve-chart .cross circle { fill: none; stroke: var(--yellow); stroke-width: 2.5; }
+.curve-chart .cross text { font-family: var(--mono); font-size: 14px; fill: var(--yellow); }
+.curve-chart .guess circle { fill: var(--bg); stroke-width: 2; }
+.curve-chart .guess text { font-family: var(--mono); font-size: 12px; }
+.curve-chart .guess.high circle { stroke: #fc6255; }
+.curve-chart .guess.high text { fill: #fc6255; }
+.curve-chart .guess.low circle { stroke: var(--blue); }
+.curve-chart .guess.low text { fill: var(--blue); }
+.curve-chart .guess.match circle { stroke: var(--green); }
+.curve-chart .guess.match text { fill: var(--green); }
+
+/* Halving search: the part of 0–12% still in play. */
+.search { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; grid-column: 1 / -1; }
+.search-name { color: var(--muted); font-size: 0.9rem; }
+.search-text { font-family: var(--mono); color: var(--yellow); text-align: right; }
+.search-track { grid-column: 1 / -1; position: relative; height: 14px; border-radius: 999px; background: #2c2c2c; }
+.search-left { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: rgba(255, 225, 74, 0.35); transition: left 0.8s var(--ease), width 0.8s var(--ease); }
+.search-guess { position: absolute; top: -4px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--yellow); transition: left 0.8s var(--ease); }
+.search-ticks { grid-column: 1 / -1; position: relative; height: 16px; font-family: var(--mono); font-size: 0.75rem; color: #7d7d7d; }
+.search-ticks span { position: absolute; transform: translateX(-50%); }
+
+/* Coupon rate vs current yield vs YTM. */
+.compare-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 4%; }
+.compare-stage .compare { width: min(720px, 100%); }
+.compare { display: grid; gap: 14px; padding: 8px 4px; }
+.compare-row { display: grid; grid-template-columns: 11rem 1fr 4.6rem; gap: 14px; align-items: center; }
+.compare-name { display: flex; flex-direction: column; color: var(--ink); font-size: 1rem; }
+.compare-name small { color: #8a8a8a; font-size: 0.78rem; font-family: var(--mono); }
+.compare-track { height: 18px; border-radius: 999px; background: #2a2a2a; overflow: hidden; }
+.compare-bar { display: block; height: 100%; border-radius: 999px; background: currentColor; }
+.compare-value { font-family: var(--mono); text-align: right; }
+.compare-row.tone-price { color: var(--teal); }
+.compare-row.tone-coupon { color: var(--green); }
+.compare-row.tone-yield { color: var(--yellow); }
+.compare-row .compare-name { color: var(--ink); }
+.compare-rule { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+
+/* Live feedback while hunting for a yield. */
+.hunt { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 14px; border: 1px solid #3a3a3a; background: #222; }
+.hunt strong { font-weight: 500; color: var(--yellow); }
+.hunt.found { border-color: rgba(131, 193, 103, 0.6); }
+.hunt.found strong { color: var(--green); }
+
+/* Chapter page. */
+.hub { width: min(820px, calc(100% - 48px)); margin: 0 auto; padding: 6vh 0 40px; animation: rise 0.6s var(--ease); }
+.hub h1 { margin: 4px 0 8px; font-size: clamp(2.4rem, 5vw, 3.4rem); }
+.hub-blurb { margin: 0 0 28px; color: var(--muted); font-size: 1.15rem; }
+.hub-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.hub-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 22px 24px; border-radius: 22px; border: 1px solid #3a3a3a; background: #222; color: var(--ink); text-align: left; font-size: 1rem; line-height: 1.45; min-height: 0; }
+.hub-card strong { font-size: 1.25rem; font-weight: 600; }
+.hub-card span { color: var(--muted); }
+.hub-card .hub-kicker { color: #9a9a9a; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.hub-card .hub-meta { margin-top: auto; font-size: 0.85rem; color: #8a8a8a; }
+button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
+.hub-card.deep { border-color: rgba(255, 225, 74, 0.45); }
+.hub-card.deep .hub-kicker { color: var(--yellow); }
+.hub-card.soon { opacity: 0.55; border-style: dashed; }
+.hub-quiz { margin-top: 22px; }
+.deep-kicker { margin: 0 0 2px; color: var(--yellow); }
+.slider.tone-price .slider-box { width: 7ch; }

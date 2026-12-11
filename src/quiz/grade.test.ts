@@ -41,6 +41,18 @@ describe('questions', () => {
     }
   })
 
+  it('build up, step by step, to their own answer', () => {
+    for (const q of QUESTIONS) {
+      if (!q.guide) continue
+      const steps = q.guide.cells.filter((cell) => !cell.given)
+      expect(steps.at(-1)?.value, q.id).toBeCloseTo(q.answer, 2)
+      for (const cell of q.guide.cells) {
+        expect(cell.col, q.id).toBeLessThanOrEqual(q.guide.years)
+        expect(cell.row, q.id).toBeLessThan(q.guide.rows.length)
+      }
+    }
+  })
+
   it('have unique ids', () => {
     expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length)
   })

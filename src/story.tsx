@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { FACE, price } from './bond/curve.ts'
 import type { Terms } from './bond/curve.ts'
-import { factor, money } from './format.ts'
+import { factor, usd, usdShort } from './format.ts'
 import { CurveChart } from './stage/CurveChart.tsx'
 import { C, EqLine, F, Frac, M, Op, P, Pow, Y } from './stage/Formula.tsx'
 import { Playground } from './stage/Playground.tsx'
@@ -15,15 +15,24 @@ export type Ctx = {
   set: (patch: Partial<Terms>) => void
   /** Changes each time a scene is entered, to replay one-shot animations. */
   visit: number
-  openQuiz: () => void
+  /** False while the scene shows its question alone. */
+  shown: boolean
+  /** True once the scene's opening animation has finished on this visit. */
+  done: boolean
+  markDone: () => void
+  /** The price you pay, for scenes that start from a price and find the yield. */
+  target: number
+  setTarget: (price: number) => void
+  /** Opens the quiz: every walkthrough question, or one deep dive's. */
+  openQuiz: (deck?: string) => void
 }
 
 export const CHAPTERS = [
-  { id: 'bond', label: 'Bond' },
-  { id: 'yield', label: 'Yield' },
-  { id: 'maturity', label: 'Maturity' },
-  { id: 'coupon', label: 'Coupon' },
-  { id: 'play', label: 'Play' },
+  { id: 'bond', label: 'Bond', blurb: 'What a bond is, and why it costs less than $100.' },
+  { id: 'yield', label: 'Yield', blurb: 'How the yield sets the price, and the price–yield curve.' },
+  { id: 'maturity', label: 'Maturity', blurb: 'Longer waits, lower prices, and why long bonds swing harder.' },
+  { id: 'coupon', label: 'Coupon', blurb: 'Payments along the way, and when a bond costs exactly $100.' },
+  { id: 'play', label: 'Play', blurb: 'Every factor at once.' },
 ] as const
 
 export type ChapterId = (typeof CHAPTERS)[number]['id']
@@ -31,30 +40,44 @@ export type ChapterId = (typeof CHAPTERS)[number]['id']
 export type Scene = {
   id: string
   chapter: ChapterId
+  /** The question the scene answers, shown alone first. */
   title: ReactNode
+  /** False for a scene that should not open on its title alone. */
+  ask?: false
   /** One short line per beat. Next reveals the next beat before moving on. */
   beats: ((ctx: Ctx) => ReactNode)[]
   /** Terms set when the scene opens. */
   enter?: (terms: Terms) => Partial<Terms>
+  /** The price you pay, set when the scene opens. */
+  target?: number
   /** Terms set when a beat is reached. */
   onBeat?: Partial<Record<number, (terms: Terms) => Partial<Terms>>>
   /** Equations shown above the chart, built up beat by beat. */
   formula?: (ctx: Ctx) => ReactNode
-  /** A small live calculation in the chart's top-right corner. */
+  /** A small live calculation in the chart's top-right corner. Its numbers glide and settle. */
   corner?: (ctx: Ctx) => ReactNode
   visual: (ctx: Ctx) => ReactNode
   controls?: (ctx: Ctx) => ReactNode
+}
+
+/** A short extra deck that goes deeper into one chapter, opened after the walkthrough. */
+export type Deck = {
+  id: string
+  chapter: ChapterId
+  /** The question the deck answers, shown on its chapter page. */
+  title: string
+  blurb: string
+  scenes: Scene[]
 }
 
 export const START: Terms = { yieldPct: 5, years: 1, couponPct: 0 }
 /** The yield the maturity comparison measures moves from. */
 const FROM_YIELD = 5
 
-const p = (terms: Terms) => money(price(terms), 2)
-const gap = (terms: Terms) => money(FACE - price(terms), 2)
+const p = (terms: Terms) => usd(price(terms), 2)
+const gap = (terms: Terms) => usd(FACE - price(terms), 2)
 const pct = (value: number) => `${Number(value.toFixed(1))}%`
 const dec = (yieldPct: number) => String(Number((yieldPct / 100).toFixed(3)))
-const short = (value: number) => String(Number(value.toFixed(2)))
 const yearsText = (n: number) => `${n} ${n === 1 ? 'year' : 'years'}`
 
 const oneYearZero = () => ({ years: 1, couponPct: 0 })
@@ -63,7 +86,7 @@ const yieldSlider = ({ terms, set }: Ctx) => <YieldSlider value={terms.yieldPct}
 const maturitySlider = ({ terms, set }: Ctx) => <MaturitySlider value={terms.years} onChange={(years) => set({ years })} />
 const couponSlider = ({ terms, set }: Ctx) => <CouponSlider value={terms.couponPct} onChange={(couponPct) => set({ couponPct })} />
 
-/** Price = 100 / (1 + yield)^years, with today's numbers filled in. */
+/** Price = $100 / (1 + yield)^years, with today's numbers filled in. */
 function zeroPriceCorner({ terms }: Ctx) {
   const n = Math.round(terms.years)
   const growth = <span>(1 + <Y />)</span>
@@ -97,7 +120,7 @@ export const SCENES: Scene[] = [
       () => 'A bond is a loan you can buy.',
       () => (
         <>
-          The borrower promises to pay you <F /> in one year.
+          The borrower promises to pay you <F /> in one year. That <F /> is the bond's <strong>face value</strong>.
         </>
       ),
     ],
@@ -111,7 +134,7 @@ export const SCENES: Scene[] = [
     title: 'What would you pay for it today?',
     enter: oneYearZero,
     beats: [
-      () => 'Less than 100. Money later is worth less than money in your hand now.',
+      () => 'Less than $100. Money later is worth less than money in your hand now.',
       () => (
         <>
           What you pay today is the <P>price</P>.
@@ -125,7 +148,7 @@ export const SCENES: Scene[] = [
   {
     id: 'gap',
     chapter: 'bond',
-    title: 'The gap is your reward',
+    title: 'So what do you earn?',
     enter: oneYearZero,
     beats: [
       ({ terms }) => (
@@ -146,7 +169,7 @@ export const SCENES: Scene[] = [
   {
     id: 'sets',
     chapter: 'yield',
-    title: <Y>The yield sets the price</Y>,
+    title: <Y>How does the yield set the price?</Y>,
     enter: oneYearZero,
     beats: [
       () => (
@@ -166,7 +189,7 @@ export const SCENES: Scene[] = [
   {
     id: 'write',
     chapter: 'yield',
-    title: <Y>Write it down</Y>,
+    title: <Y>Can we write that as a formula?</Y>,
     enter: oneYearZero,
     beats: [
       () => (
@@ -183,6 +206,12 @@ export const SCENES: Scene[] = [
       () => (
         <>
           Turn it around, and you get the <P>price</P> from the <Y />.
+        </>
+      ),
+      ({ terms }) => (
+        <>
+          With the numbers: <F /> ÷ <Y>{factor(terms.yieldPct)}</Y> = <P>{p(terms)}</P>. Move the <Y /> and watch it
+          recalculate.
         </>
       ),
     ],
@@ -209,7 +238,7 @@ export const SCENES: Scene[] = [
             <Op>×</Op>
             <Y>{factor(terms.yieldPct)}</Y>
             <Op>=</Op>
-            <F>100</F>
+            <F />
           </span>
         </EqLine>
         <EqLine on={beat >= 2}>
@@ -223,6 +252,14 @@ export const SCENES: Scene[] = [
               </>
             }
           />
+          {beat >= 3 ? (
+            <span className="num reveal">
+              <Op>=</Op>
+              <Frac top={<F />} bottom={<Y>{factor(terms.yieldPct)}</Y>} />
+              <Op>=</Op>
+              <P>{p(terms)}</P>
+            </span>
+          ) : null}
         </EqLine>
       </>
     ),
@@ -232,7 +269,7 @@ export const SCENES: Scene[] = [
   {
     id: 'curve',
     chapter: 'yield',
-    title: <Y>Every yield has one price</Y>,
+    title: <Y>What if we try every yield?</Y>,
     enter: oneYearZero,
     beats: [
       () => (
@@ -242,15 +279,25 @@ export const SCENES: Scene[] = [
       ),
       () => (
         <>
-          That is the <strong>price–yield curve</strong>. Up in <Y />, down in <P>price</P>.
+          That is the <strong>price–yield curve</strong>. Up in <Y />, down in <P>price</P>. Drag the <Y /> to move along
+          it.
         </>
       ),
     ],
-    corner: zeroPriceCorner,
-    visual: ({ beat, terms, set, visit }) => (
-      <CurveChart terms={terms} trace={beat === 0 ? `trace-${visit}` : null} onYield={(yieldPct) => set({ yieldPct })} />
+    // The calculation and slider arrive once the curve is drawn, starting where the dot stopped.
+    corner: (ctx) => (ctx.done || ctx.beat >= 1 ? zeroPriceCorner(ctx) : null),
+    visual: ({ beat, terms, set, visit, shown, markDone }) => (
+      <CurveChart
+        terms={terms}
+        trace={shown && beat === 0 ? `trace-${visit}` : null}
+        onTraceEnd={() => {
+          set({ yieldPct: 12 })
+          markDone()
+        }}
+        onYield={(yieldPct) => set({ yieldPct })}
+      />
     ),
-    controls: yieldSlider,
+    controls: (ctx) => (ctx.done || ctx.beat >= 1 ? yieldSlider(ctx) : null),
   },
 
   // ── Maturity ──────────────────────────────────────────────
@@ -285,7 +332,7 @@ export const SCENES: Scene[] = [
   {
     id: 'power',
     chapter: 'maturity',
-    title: <M>Growing year after year</M>,
+    title: <M>How does the formula handle many years?</M>,
     enter: (terms) => ({ couponPct: 0, years: terms.years === 1 ? 5 : terms.years }),
     beats: [
       () => (
@@ -368,23 +415,31 @@ export const SCENES: Scene[] = [
   {
     id: 'react',
     chapter: 'maturity',
-    title: <M>Longer bonds react more</M>,
+    title: <M>Which bond's price moves more when yields change?</M>,
     enter: (terms) => ({ couponPct: 0, years: terms.years < 5 ? 10 : terms.years, yieldPct: FROM_YIELD }),
     beats: [
       ({ terms }) => (
         <>
-          Two bonds, both at {pct(FROM_YIELD)}: a 1-year (the faint curve) and a {Math.round(terms.years)}-year.
+          Two bonds, both at {pct(FROM_YIELD)}: a <span className="tone-purple">1-year</span> and a{' '}
+          <M>{Math.round(terms.years)}-year</M>.
         </>
       ),
       ({ terms }) => (
         <>
-          Move the <Y />. The {Math.round(terms.years)}-year <P>price</P> moves far more than the 1-year.
+          Move the <Y />. The <M>{Math.round(terms.years)}-year</M> <P>price</P> moves far more than the{' '}
+          <span className="tone-purple">1-year</span>.
         </>
       ),
       ({ terms }) => (
         <>
           Why? The 1-year's <F /> is divided by (1 + <Y />) once. The {Math.round(terms.years)}-year's is divided{' '}
           {Math.round(terms.years)} times, so a change in <Y /> hits it {Math.round(terms.years)} times over.
+        </>
+      ),
+      () => (
+        <>
+          In plain terms: a longer bond locks in its cash for longer. Its payments are discounted over more years, so
+          its <P>price</P> is more sensitive to a change in <Y />.
         </>
       ),
       () => (
@@ -398,6 +453,7 @@ export const SCENES: Scene[] = [
     visual: ({ terms, set }) => (
       <CurveChart
         terms={terms}
+        label={`${Math.round(terms.years)} years`}
         ghost={{ terms: { ...terms, years: 1 }, label: '1 year', dot: true }}
         onYield={(yieldPct) => set({ yieldPct })}
       />
@@ -405,7 +461,7 @@ export const SCENES: Scene[] = [
     controls: (ctx) => (
       <>
         {yieldSlider(ctx)}
-        {ctx.beat >= 3 ? maturitySlider(ctx) : null}
+        {ctx.beat >= 4 ? maturitySlider(ctx) : null}
         {ctx.beat >= 1 ? <MoveReadout terms={ctx.terms} fromYield={FROM_YIELD} /> : null}
       </>
     ),
@@ -415,36 +471,43 @@ export const SCENES: Scene[] = [
   {
     id: 'coupons',
     chapter: 'coupon',
-    title: <C>Some bonds pay along the way</C>,
-    enter: (terms) => ({ couponPct: 3, years: Math.min(Math.max(terms.years, 4), 8) }),
+    title: <C>What if the bond paid you along the way?</C>,
+    enter: (terms) => ({ couponPct: 0, years: Math.min(Math.max(terms.years, 4), 8) }),
+    onBeat: { 1: () => ({ couponPct: 3 }) },
     beats: [
       () => (
         <>
-          A coupon bond pays you every year, then <F /> at <M>maturity</M>.
+          So far, every bond paid you once: <F /> at <M>maturity</M>. Bonds like that are called{' '}
+          <strong>zero-coupon bonds</strong>.
+        </>
+      ),
+      () => (
+        <>
+          Most bonds also pay you a fixed amount every year, called a <C>coupon</C>, then the <F /> at maturity.
         </>
       ),
       ({ terms }) => (
         <>
-          The <C>coupon rate</C> is the yearly payment as a % of the 100: <C>{pct(terms.couponPct)}</C> of 100 ={' '}
-          <C>{short(terms.couponPct)}</C> a year.
+          The <C>coupon rate</C> is that yearly payment as a % of the face value: <C>{pct(terms.couponPct)}</C> of $100 ={' '}
+          <C>{usdShort(terms.couponPct)}</C> every year.
         </>
       ),
       ({ terms }) => (
         <>
-          In the final year you get both: the last <C>coupon</C> plus the <F />, so{' '}
-          <C>{short(terms.couponPct)}</C> + <F /> = {short(terms.couponPct + FACE)}.
+          In the final year you get both: the last <C>coupon</C> plus the <F />, so <C>{usdShort(terms.couponPct)}</C> +{' '}
+          <F /> = {usdShort(terms.couponPct + FACE)}.
         </>
       ),
     ],
     visual: ({ terms }) => (
       <TimeChart terms={terms} layers={{ face: true, coupons: true, years: true, values: true, end: 'maturity' }} />
     ),
-    controls: (ctx) => (ctx.beat >= 1 ? couponSlider(ctx) : null),
+    controls: (ctx) => (ctx.beat >= 2 ? couponSlider(ctx) : null),
   },
   {
     id: 'each',
     chapter: 'coupon',
-    title: <C>Price every payment</C>,
+    title: <C>So what is a coupon bond worth today?</C>,
     enter: (terms) => ({ couponPct: terms.couponPct || 3 }),
     beats: [
       () => (
@@ -506,29 +569,30 @@ export const SCENES: Scene[] = [
   {
     id: 'lift',
     chapter: 'coupon',
-    title: <C>Coupon versus yield</C>,
+    title: <C>When does a bond cost exactly $100?</C>,
     enter: (terms) => ({ couponPct: terms.couponPct || 3 }),
     beats: [
       () => (
         <>
-          The faint curve pays no coupon. More <C>coupon</C>, more cash, higher <P>price</P>.
+          First, the coupon lifts the curve. The <span className="tone-purple">purple curve</span> pays no coupon. More{' '}
+          <C>coupon</C>, more cash, higher <P>price</P>.
         </>
       ),
       () => (
         <>
-          Set the <C>coupon</C> equal to the <Y />. Each year the coupon pays you exactly the return you want, then you
-          get your 100 back. Nothing to make up, so the <P>price</P> is exactly <F />.
+          Now set the <C>coupon</C> equal to the <Y />. Each year the coupon pays you exactly the return you want, then you
+          get your <F /> back. Nothing to make up, so the <P>price</P> is exactly <F />.
         </>
       ),
       () => (
         <>
-          <C>Coupon</C> above the <Y />: you get extra cash, so you pay more than 100. Below it: you pay less than 100,
+          <C>Coupon</C> above the <Y />: you get extra cash, so you pay more than $100. Below it: you pay less than $100,
           and that discount makes up the missing return.
         </>
       ),
       () => (
         <>
-          So you can tell whether a bond costs more or less than 100 just by comparing its <C>coupon</C> with the{' '}
+          So you can tell whether a bond costs more or less than $100 just by comparing its <C>coupon</C> with the{' '}
           <Y />.
         </>
       ),
@@ -536,6 +600,7 @@ export const SCENES: Scene[] = [
     visual: ({ beat, terms, set }) => (
       <CurveChart
         terms={terms}
+        label={`${pct(terms.couponPct)} coupon`}
         ghost={{ terms: { ...terms, couponPct: 0 }, label: 'No coupon' }}
         showFace={beat >= 1}
         showParPoint={beat >= 1}
@@ -556,6 +621,7 @@ export const SCENES: Scene[] = [
     id: 'play',
     chapter: 'play',
     title: "That's a bond.",
+    ask: false,
     beats: [
       () => (
         <>
@@ -563,6 +629,6 @@ export const SCENES: Scene[] = [
         </>
       ),
     ],
-    visual: ({ terms, set, openQuiz }) => <Playground terms={terms} set={set} openQuiz={openQuiz} />,
+    visual: ({ terms, set, openQuiz }) => <Playground terms={terms} set={set} openQuiz={() => openQuiz()} />,
   },
 ]

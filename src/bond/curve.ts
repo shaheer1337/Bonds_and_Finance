@@ -48,3 +48,36 @@ export function payments({ yieldPct, years, couponPct }: Terms): Payment[] {
 export function grown(start: number, yieldPct: number, years: number): number {
   return start * (1 + yieldPct / 100) ** years
 }
+
+/**
+ * The yield that makes a bond's payments, valued today, add up to `target`:
+ * its yield to maturity. Found by halving the search range, as you would by
+ * hand: a price that comes out too high means the yield must go up. Returns
+ * null when no yield from 0% to 50% gives that price.
+ */
+export function solveYield(target: number, shape: { years: number; couponPct: number }, steps = 80): number | null {
+  let lo = 0
+  let hi = 50
+  const at = (yieldPct: number) => price({ ...shape, yieldPct })
+  if (target > at(lo) + 1e-9 || target < at(hi) - 1e-9) return null
+  for (let i = 0; i < steps; i += 1) {
+    const mid = (lo + hi) / 2
+    if (at(mid) > target) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/** The guesses a halving search makes, from a first guess of `first`%. */
+export function searchPath(target: number, shape: { years: number; couponPct: number }, guesses: number[]): { yieldPct: number; price: number; verdict: 'high' | 'low' | 'match' }[] {
+  return guesses.map((yieldPct) => {
+    const value = price({ ...shape, yieldPct })
+    const verdict = Math.abs(value - target) < 0.05 ? 'match' : value > target ? 'high' : 'low'
+    return { yieldPct, price: value, verdict }
+  })
+}
+
+/** Current yield in percent: one year's coupon divided by the price. */
+export function currentYield(couponPct: number, cost: number): number {
+  return (couponPct / cost) * 100
+}

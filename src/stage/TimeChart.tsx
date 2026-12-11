@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useSmooth } from '../anim.ts'
 import { FACE, grown, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
-import { factor, money } from '../format.ts'
+import { factor, usd, usdShort } from '../format.ts'
 
 /**
  * Money over time: what you pay today on the left, what you get back on the
@@ -44,7 +44,6 @@ const MAX_LABELLED = 12
 
 const yOf = (value: number) => T + (1 - value / TOP_VALUE) * (H - T - B)
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
-const short = (value: number) => String(Number(value.toFixed(2)))
 
 function yearStep(years: number): number {
   if (years <= 10) return 1
@@ -100,7 +99,7 @@ export function TimeChart({ terms, layers }: { terms: Terms; layers: TimeLayers 
       if (showValues) {
         labels.push(
           <text key={year} className="pay-label" opacity={fade} x={xOf(year)} y={yOf(coupon) - 8} textAnchor="middle">
-            {worthToday ? money(coupon * growth ** -year, 2) : short(coupon)}
+            {worthToday ? usd(coupon * growth ** -year, 2) : usdShort(coupon)}
           </text>,
         )
       }
@@ -115,10 +114,10 @@ export function TimeChart({ terms, layers }: { terms: Terms; layers: TimeLayers 
   const finalTop = yOf((FACE * eased.face + coupon) * endShrink)
   const finalCash = FACE * eased.face + coupon
   const finalLabel = worthToday
-    ? money((FACE + coupon) * growth ** -years, 2)
+    ? usd((FACE + coupon) * growth ** -years, 2)
     : coupon > 0.01
-      ? `${short(coupon)} + 100`
-      : '100'
+      ? `${usdShort(coupon)} + $100`
+      : '$100'
 
   // Price bar at Today, either plain or built from the discounted payments.
   const priceHeight = (base - yOf(today)) * eased.price
@@ -155,14 +154,16 @@ export function TimeChart({ terms, layers }: { terms: Terms; layers: TimeLayers 
   }
   const hops: ReactNode[] = []
   if (eased.growth > 0.01) {
-    const labelled = whole <= 6 ? whole : 1
+    const labelled = whole <= 6 ? whole : 2
     for (let year = 1; year <= years + 0.001; year += 1) {
+      const labelX = xOf(year - 0.5)
+      const clear = labelX - (L + bar / 2) > 34
       hops.push(
         <g key={year} opacity={eased.growth}>
           <circle className="hop-dot" cx={xOf(year)} cy={yOf(grown(today, eased.yieldPct, year))} r={3.5} />
-          {year <= labelled ? (
-            <text className="hop-label" x={xOf(year - 0.5)} y={yOf(grown(today, eased.yieldPct, year - 0.5)) - 14} textAnchor="middle">
-              ×{factor(terms.yieldPct)}
+          {year <= labelled && clear ? (
+            <text className="hop-label" x={labelX} y={yOf(grown(today, eased.yieldPct, year - 0.5)) + 22} textAnchor="middle">
+              ×{factor(Math.round(eased.yieldPct * 10) / 10)}
             </text>
           ) : null}
         </g>,
@@ -193,22 +194,27 @@ export function TimeChart({ terms, layers }: { terms: Terms; layers: TimeLayers 
         : 'Later'
   const priceTop = base - priceHeight
   const gapX = L + bar / 2 + 34
-  const valueLabel = layers.price === 'unknown' ? '?' : money(today, 2)
+  const valueLabel = layers.price === 'unknown' ? '?' : usd(today, 2)
 
   return (
     <svg
       className="chart time-chart"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`You pay ${layers.price === 'value' ? money(price(terms), 2) : 'a price'} today. ${
-        terms.couponPct > 0 && layers.coupons ? `You receive ${short(terms.couponPct)} every year and` : 'You receive'
-      } 100 after ${whole} ${whole === 1 ? 'year' : 'years'}.`}
+      aria-label={`You pay ${layers.price === 'value' ? usd(price(terms), 2) : 'a price'} today. ${
+        terms.couponPct > 0 && layers.coupons ? `You receive ${usdShort(terms.couponPct)} every year and` : 'You receive'
+      } $100 after ${whole} ${whole === 1 ? 'year' : 'years'}.`}
     >
       <line className="baseline draw" pathLength={1} x1={L - 40} x2={W - R + 30} y1={base} y2={base} />
       <circle className="today-dot" cx={L} cy={base} r={5} />
       <text className="end-label" x={L} y={base + 40} textAnchor="middle">
         Today
       </text>
+      {eased.stack > 0.5 ? (
+        <text className="stack-note" opacity={eased.stack} x={L} y={base + 56} textAnchor="middle">
+          price = sum of solid bars
+        </text>
+      ) : null}
       <text className="end-label" x={endX + bar / 2 + 6} y={base + 40} textAnchor="end">
         {endLabel}
       </text>
@@ -277,7 +283,7 @@ export function TimeChart({ terms, layers }: { terms: Terms; layers: TimeLayers 
           <line className="gap-line" x1={gapX - 5} x2={gapX + 5} y1={yOf(FACE)} y2={yOf(FACE)} />
           <line className="gap-line" x1={gapX - 5} x2={gapX + 5} y1={priceTop} y2={priceTop} />
           <text className="gap-label" x={gapX + 12} y={Math.max((yOf(FACE) + priceTop) / 2 + 5, yOf(FACE) + 18)}>
-            +{money(FACE - today, 2)}
+            +{usd(FACE - today, 2)}
           </text>
         </g>
       ) : null}

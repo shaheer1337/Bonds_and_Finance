@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { usePlayback, useSmooth } from '../anim.ts'
-import { FACE, YIELD_MAX, price } from '../bond/curve.ts'
+import { FACE, YIELD_MAX, price, solveYield } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
-import { money } from '../format.ts'
+import { usd } from '../format.ts'
 
 /**
  * The price-yield curve. The curve, the dot and the axis range are all drawn
@@ -58,8 +58,21 @@ export function CurveChart({
   hideDot = false,
   hideLabel = false,
   marker = null,
+  label,
+  onTraceEnd,
+  target = null,
+  marks = [],
 }: {
+  /** A price you pay, drawn as a flat line. With `cross`, the yield where the curve meets it is marked. */
+  /** `hidden` keeps the line in place but invisible, so it fades in rather than sliding in. */
+  target?: { price: number; cross?: boolean; hideValue?: boolean; hidden?: boolean } | null
+  /** Earlier guesses, left as small rings on the curve. */
+  marks?: { yieldPct: number; verdict: 'high' | 'low' | 'match' }[]
+  /** Called when the sweep finishes on its own, with the dot at 12%. */
+  onTraceEnd?: () => void
   terms: Terms
+  /** Name of the main curve, written at its right end when there is a second curve. */
+  label?: string
   ghost?: Ghost | null
   showFace?: boolean
   showParPoint?: boolean
@@ -80,10 +93,25 @@ export function CurveChart({
 
   // Touching the yield during the sweep ends it, so the reader is in control.
   const lastYield = useRef(terms.yieldPct)
+  const interrupted = useRef(false)
   useEffect(() => {
-    if (terms.yieldPct !== lastYield.current && tracing) stopSweep()
+    if (terms.yieldPct !== lastYield.current && tracing) {
+      interrupted.current = true
+      stopSweep()
+    }
     lastYield.current = terms.yieldPct
   }, [terms.yieldPct, tracing, stopSweep])
+
+  // When the sweep ends on its own, tell the scene, so it can leave the yield
+  // where the dot stopped instead of pulling it back.
+  const wasTracing = useRef(false)
+  const traceEnd = useRef(onTraceEnd)
+  traceEnd.current = onTraceEnd
+  useEffect(() => {
+    if (wasTracing.current && !tracing && !interrupted.current) traceEnd.current?.()
+    if (tracing) interrupted.current = false
+    wasTracing.current = tracing
+  }, [tracing])
 
   const eased = useSmooth(
     {
@@ -97,6 +125,9 @@ export function CurveChart({
       face: showFace ? 1 : 0,
       dot: hideDot ? 0 : 1,
       par: showParPoint && terms.couponPct > 0 && terms.couponPct <= YIELD_MAX ? 1 : 0,
+      target: target?.price ?? FACE,
+      targetOn: target && !target.hidden ? 1 : 0,
+      cross: target?.cross && !target.hidden ? 1 : 0,
     },
     tracing ? 0.03 : 0.16,
   )
@@ -177,7 +208,7 @@ export function CurveChart({
       aria-label={
         hideLabel
           ? `Price-yield curve.${interactive ? ' Click or use the arrow keys to choose a yield.' : ''}`
-          : `Price-yield curve. At a yield of ${terms.yieldPct.toFixed(1)}%, the price is ${money(price(terms), 2)}.${
+          : `Price-yield curve. At a yield of ${terms.yieldPct.toFixed(1)}%, the price is ${usd(price(terms), 2)}.${
               interactive ? ' Drag across the chart or use the arrow keys to change the yield.' : ''
             }`
       }
@@ -200,7 +231,7 @@ export function CurveChart({
         <g key={tick}>
           <line className="grid" x1={L} x2={L + plotW} y1={yOf(tick)} y2={yOf(tick)} />
           <text className="tick-label" x={L - 10} y={yOf(tick) + 4} textAnchor="end">
-            {money(tick, 0)}
+            {usd(tick, 0)}
           </text>
         </g>
       ))}
@@ -225,18 +256,25 @@ export function CurveChart({
 
       {eased.face > 0.01 ? (
         <text className="face-tag" opacity={eased.face} x={L + plotW + 8} y={yOf(FACE) + 4}>
-          100
+          $100
         </text>
       ) : null}
       {eased.ghost > 0.01 && ghost ? (
-        <text
-          className="ghost-tag"
-          opacity={eased.ghost}
-          x={L + plotW + 8}
-          y={yOf(ghostEnd) + 4 + (labelGap ? (ghostEnd > mainEnd ? -9 : 9) : 0)}
-        >
-          {ghost.label}
-        </text>
+        <>
+          <text
+            className="ghost-tag"
+            opacity={eased.ghost}
+            x={L + plotW + 8}
+            y={yOf(ghostEnd) + 4 + (labelGap ? (ghostEnd > mainEnd ? -9 : 9) : 0)}
+          >
+            {ghost.label}
+          </text>
+          {label ? (
+            <text className="main-tag" x={L + plotW + 8} y={yOf(mainEnd) + 4 + (labelGap ? (ghostEnd > mainEnd ? 9 : -9) : 0)}>
+              {label}
+            </text>
+          ) : null}
+        </>
       ) : null}
 
       {eased.par > 0.01 ? (
@@ -249,11 +287,43 @@ export function CurveChart({
         </g>
       ) : null}
 
+      {eased.targetOn > 0.01 ? (
+        <g opacity={eased.targetOn}>
+          <line className="target-line" x1={L} x2={L + plotW} y1={yOf(eased.target)} y2={yOf(eased.target)} />
+          <text className="target-tag" x={L + plotW + 8} y={yOf(eased.target) + 4}>
+            pay {usd(eased.target, 2)}
+          </text>
+        </g>
+      ) : null}
+      {(() => {
+        const found = eased.cross > 0.01 ? solveYield(eased.target, shape) : null
+        if (found == null || found > YIELD_MAX) return null
+        return (
+          <g className="cross" opacity={eased.cross}>
+            <line x1={xOf(found)} x2={xOf(found)} y1={yOf(eased.target)} y2={T + plotH} />
+            <circle cx={xOf(found)} cy={yOf(eased.target)} r={10} />
+            <text x={xOf(found)} y={T + plotH - 8} dx={found > 9 ? -8 : 8} textAnchor={found > 9 ? 'end' : 'start'}>
+              {target?.hideValue ? 'yield = ?' : `YTM ${found.toFixed(2)}%`}
+            </text>
+          </g>
+        )
+      })()}
+      {marks.map((mark) => (
+        <g key={mark.yieldPct} className={`guess ${mark.verdict}`}>
+          <circle cx={xOf(mark.yieldPct)} cy={yOf(price({ ...shape, yieldPct: mark.yieldPct }))} r={5} />
+          {eased.dot > 0.5 && Math.abs(mark.yieldPct - eased.yieldPct) < 0.6 ? null : (
+            <text x={xOf(mark.yieldPct)} y={yOf(price({ ...shape, yieldPct: mark.yieldPct })) + (mark.verdict === 'high' ? -12 : 20)} textAnchor="middle">
+              {mark.yieldPct}%
+            </text>
+          )}
+        </g>
+      ))}
+
       {ghost?.dot && eased.ghost > 0.01 ? (
         <g opacity={eased.ghost}>
           <circle className="ghost-dot" cx={xOf(eased.gYield)} cy={yOf(ghostDotPrice)} r={6} />
           <text className="ghost-tag" x={xOf(eased.gYield) + 12} y={yOf(ghostDotPrice) - 10}>
-            {money(ghostDotPrice, 2)}
+            {usd(ghostDotPrice, 2)}
           </text>
         </g>
       ) : null}
@@ -274,7 +344,7 @@ export function CurveChart({
         <g opacity={eased.dot}>
           {hideLabel ? null : (
             <text className="dot-label" x={dotX + (labelLeft ? -14 : 14)} y={Math.max(T + 12, dotY - 14)} textAnchor={labelLeft ? 'end' : 'start'}>
-              {money(dotPrice, 2)}
+              {usd(dotPrice, 2)}
             </text>
           )}
           <circle className="dot" cx={dotX} cy={dotY} r={7} />

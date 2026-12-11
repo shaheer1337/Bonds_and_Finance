@@ -7,7 +7,7 @@ import type { CSSProperties } from 'react'
  * years is refused with a short message, and the slider keeps its value.
  */
 export function checkTyped(text: string, min: number, max: number, whole: boolean): { value: number } | { error: string } {
-  const cleaned = text.replace(/[%\s,]|years?$/gi, '')
+  const cleaned = text.replace(/[%$\s,]|years?$/gi, '')
   if (cleaned === '') return { error: 'Enter a number' }
   const value = Number(cleaned)
   if (!Number.isFinite(value)) return { error: 'Enter a number' }
@@ -25,6 +25,7 @@ export function Slider({
   digits,
   suffix,
   tone,
+  prefix,
   onChange,
 }: {
   label: string
@@ -34,7 +35,9 @@ export function Slider({
   value: number
   digits: number
   suffix: string
-  tone: 'yield' | 'maturity' | 'coupon'
+  tone: 'yield' | 'maturity' | 'coupon' | 'price'
+  /** Shown before the box, such as $. */
+  prefix?: string
   onChange: (value: number) => void
 }) {
   const id = useId()
@@ -61,6 +64,7 @@ export function Slider({
           {label}
         </label>
         <span className="slider-value">
+          {prefix ? <small className="slider-prefix">{prefix}</small> : null}
           <input
             className={error ? 'slider-box invalid' : 'slider-box'}
             type="text"
@@ -135,4 +139,8 @@ export function MaturitySlider({ value, onChange }: { value: number; onChange: (
 
 export function CouponSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return <Slider label="Coupon" min={0} max={12} step={0.1} value={value} digits={1} suffix="%" tone="coupon" onChange={onChange} />
+}
+
+export function PriceSlider({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return <Slider label="Price you pay" min={min} max={max} step={0.5} value={value} digits={2} prefix="$" suffix="" tone="price" onChange={onChange} />
 }
