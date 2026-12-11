@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "plain-bond",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--outDir", "C:/Users/user/AppData/Local/Temp/claude/s/345313937748/scratchpad/dist", "--port", "5173", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}
