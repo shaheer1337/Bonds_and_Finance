@@ -52,7 +52,7 @@ export default function App() {
   const [reached, setReached] = useState<Record<string, number>>({ [MAIN]: 0 })
   const [visit, setVisit] = useState(0)
   const [terms, setTerms] = useState<Terms>(() => arrive(START, SCENES[0], 0))
-  const [target, setTargetState] = useState(95)
+  const [aux, setAuxState] = useState(0)
   const [view, setView] = useState<View>({ kind: 'deck' })
   /** The visit on which the scene's opening animation finished. */
   const [doneVisit, setDoneVisit] = useState(-1)
@@ -76,8 +76,8 @@ export default function App() {
     setReached((current) => ({ ...current, [nextDeck]: Math.max(current[nextDeck] ?? 0, at) }))
     setVisit((count) => count + 1)
     setTerms((current) => arrive(current, list[at], nextStep))
-    const price = list[at].target
-    if (price != null) setTargetState(price)
+    const start = list[at].aux
+    if (start != null) setAuxState(start)
   }, [])
 
   const openHub = useCallback((chapter: ChapterId) => setView({ kind: 'hub', chapter }), [])
@@ -123,10 +123,10 @@ export default function App() {
   }, [back, next, view.kind])
 
   const set = useCallback((patch: Partial<Terms>) => setTerms((current) => clean({ ...current, ...patch })), [])
-  const setTarget = useCallback((price: number) => setTargetState(Math.round(price * 100) / 100), [])
+  const setAux = useCallback((value: number) => setAuxState(Math.round(value * 100) / 100), [])
   const openQuiz = useCallback((quizDeck?: string) => setView({ kind: 'quiz', deck: quizDeck ?? null }), [])
   const markDone = useCallback(() => setDoneVisit(visit), [visit])
-  const ctx: Ctx = { beat, terms, set, visit, openQuiz, shown: !veiled, done: doneVisit === visit, markDone, target, setTarget }
+  const ctx: Ctx = { beat, terms, set, visit, openQuiz, shown: !veiled, done: doneVisit === visit, markDone, aux, setAux }
   const formula = scene.formula?.(ctx)
   const controls = scene.controls?.(ctx)
   // Mounted fresh when it appears, so its numbers start where the chart is.

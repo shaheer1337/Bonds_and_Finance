@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { usePlayback, useSmooth } from '../anim.ts'
-import { FACE, YIELD_MAX, price, solveYield } from '../bond/curve.ts'
+import { FACE, YIELD_MAX, price, slope, solveYield } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
 
@@ -62,7 +62,13 @@ export function CurveChart({
   onTraceEnd,
   target = null,
   marks = [],
+  tangent = null,
 }: {
+  /**
+   * The straight line touching the curve at the dot: the duration estimate.
+   * With `shift`, the estimate and the real price after that yield move are marked.
+   */
+  tangent?: { shift?: number } | null
   /** A price you pay, drawn as a flat line. With `cross`, the yield where the curve meets it is marked. */
   /** `hidden` keeps the line in place but invisible, so it fades in rather than sliding in. */
   target?: { price: number; cross?: boolean; hideValue?: boolean; hidden?: boolean } | null
@@ -128,6 +134,8 @@ export function CurveChart({
       target: target?.price ?? FACE,
       targetOn: target && !target.hidden ? 1 : 0,
       cross: target?.cross && !target.hidden ? 1 : 0,
+      tangent: tangent ? 1 : 0,
+      shift: tangent?.shift ?? 0,
     },
     tracing ? 0.03 : 0.16,
   )
@@ -308,6 +316,42 @@ export function CurveChart({
           </g>
         )
       })()}
+      {eased.tangent > 0.01
+        ? (() => {
+            const rate = slope({ ...shape, yieldPct: eased.yieldPct })
+            const along = (y: number) => dotPrice + rate * (y - eased.yieldPct)
+            const a = Math.max(0, eased.yieldPct - 6)
+            const b = Math.min(YIELD_MAX, eased.yieldPct + 6)
+            const to = Math.min(YIELD_MAX, Math.max(0, eased.yieldPct + eased.shift))
+            const moved = Math.abs(to - eased.yieldPct) > 0.02
+            const real = price({ ...shape, yieldPct: to })
+            const guess = along(to)
+            const right = to < YIELD_MAX - 3
+            const anchor = right ? 'start' : 'end'
+            const dx = right ? 14 : -14
+            return (
+              <g opacity={eased.tangent}>
+                <g clipPath={`url(#${clip})`}>
+                  <line className="tangent-line" x1={xOf(a)} x2={xOf(b)} y1={yOf(along(a))} y2={yOf(along(b))} />
+                </g>
+                {moved ? (
+                  <g className="shift">
+                    <line className="shift-drop" x1={xOf(to)} x2={xOf(to)} y1={T} y2={T + plotH} />
+                    <line className="gap-line" x1={xOf(to)} x2={xOf(to)} y1={yOf(guess)} y2={yOf(real)} />
+                    <circle className="est-ring" cx={xOf(to)} cy={yOf(guess)} r={6} />
+                    <circle className="act-dot" cx={xOf(to)} cy={yOf(real)} r={6} />
+                    <text className="est-tag" x={xOf(to) + dx} y={yOf(guess) + (real > guess ? 16 : -8)} textAnchor={anchor}>
+                      estimate {usd(guess, 2)}
+                    </text>
+                    <text className="act-tag" x={xOf(to) + dx} y={yOf(real) + (real > guess ? -8 : 16)} textAnchor={anchor}>
+                      actual {usd(real, 2)}
+                    </text>
+                  </g>
+                ) : null}
+              </g>
+            )
+          })()
+        : null}
       {marks.map((mark) => (
         <g key={mark.yieldPct} className={`guess ${mark.verdict}`}>
           <circle cx={xOf(mark.yieldPct)} cy={yOf(price({ ...shape, yieldPct: mark.yieldPct }))} r={5} />

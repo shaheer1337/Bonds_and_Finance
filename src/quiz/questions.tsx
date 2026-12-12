@@ -4,6 +4,7 @@ import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
 import { CurveChart } from '../stage/CurveChart.tsx'
 import { C, EqLine, F, Frac, M, Op, P, Pow, Y } from '../stage/Formula.tsx'
+import { PullChart } from '../stage/PullChart.tsx'
 import { TimeChart } from '../stage/TimeChart.tsx'
 import type { Guide } from './Guide.tsx'
 import type { Gradable } from './grade.ts'
@@ -521,6 +522,136 @@ export const QUESTIONS: Question[] = [
       <>
         At $100 there is no gain or loss by maturity, so the only return is the <C>coupon</C>: YTM, current yield and
         coupon rate are all 4%.
+      </>
+    ),
+  },
+  // ── Deep dive: duration ───────────────────────────────────
+  {
+    id: 'zero-duration',
+    deck: 'duration',
+    topic: 'Maturity',
+    kind: 'choice',
+    prompt: 'What is the duration of a 7-year zero-coupon bond?',
+    options: ['Less than 7 years', 'Exactly 7 years', 'More than 7 years'],
+    answer: 1,
+    answerText: 'Exactly 7 years',
+    explain: (
+      <>
+        A zero-coupon bond has a single payment, at <M>maturity</M>. All the weight sits there, so the balance point, its
+        duration, is the maturity itself.
+      </>
+    ),
+  },
+  {
+    id: 'coupon-duration',
+    deck: 'duration',
+    topic: 'Maturity',
+    kind: 'choice',
+    prompt: 'Two 10-year bonds at the same yield: one pays a 2% coupon, the other 8%. Which has the longer duration?',
+    options: ['The 2% coupon bond', 'The 8% coupon bond', 'They are the same'],
+    answer: 0,
+    answerText: 'The 2% coupon bond',
+    explain: (
+      <>
+        Bigger <C>coupons</C> put more weight on the early years, pulling the balance point earlier. The 2% bond keeps most
+        of its weight at the end, so its duration is longer and its <P>price</P> moves more.
+      </>
+    ),
+  },
+  {
+    id: 'rule-estimate',
+    deck: 'duration',
+    topic: 'Maturity',
+    kind: 'fill',
+    prompt: 'A bond costs $100 and has a modified duration of 6. Yields rise by 1%. What does the rule of thumb say the new price is?',
+    prefix: '$',
+    answer: 94,
+    tolerance: 0.05,
+    answerText: '$94',
+    explain: (
+      <>
+        Modified duration is the % price change for a 1% move in <Y />, the other way. A 1% rise costs about 6% of $100.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <P>$100</P> × (1 − 6 × 1%) = <P>$94</P>
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'convexity-side',
+    deck: 'duration',
+    topic: 'Maturity',
+    kind: 'choice',
+    prompt: 'Yields jump by 3%. The straight-line rule says the price falls to $85. Where will the actual price be?',
+    options: ['Above $85', 'Exactly $85', 'Below $85'],
+    answer: 0,
+    answerText: 'Above $85',
+    explain: (
+      <>
+        The curve bends up, away from the straight line, so the real <P>price</P> is always above the estimate: you lose
+        less than the rule says. That bend is convexity.
+      </>
+    ),
+    visual: <CurveChart terms={{ yieldPct: 5, years: 10, couponPct: 5 }} tangent={{ shift: 3 }} />,
+  },
+  // ── Deep dive: pull to par ────────────────────────────────
+  {
+    id: 'premium-drift',
+    deck: 'pull',
+    topic: 'Coupon',
+    kind: 'choice',
+    prompt: 'A bond costs $110 today. If yields never change, what happens to its price as maturity gets closer?',
+    options: ['It falls toward $100', 'It stays at $110', 'It rises'],
+    answer: 0,
+    answerText: 'It falls toward $100',
+    explain: (
+      <>
+        At maturity the bond is worth just its <F /> repayment, so a price above $100 must drift down to it. That is pull
+        to par.
+      </>
+    ),
+    visual: <PullChart years={10} bonds={[{ couponPct: 6.3, yieldPct: 5, label: '$110 bond', tone: 'premium' }]} passed={0} />,
+  },
+  {
+    id: 'zero-rise',
+    deck: 'pull',
+    topic: 'Coupon',
+    kind: 'fill',
+    prompt: 'A 1-year zero-coupon bond pays $100 at maturity and costs $95.24 at a 5% yield. If yields do not change, how much does its price rise by maturity?',
+    prefix: '$',
+    answer: 4.76,
+    tolerance: 0.02,
+    answerText: '$4.76',
+    explain: (
+      <>
+        It climbs from <P>$95.24</P> to the <F /> it repays. With no coupon, that rise is the whole return: 5% of $95.24.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <F /> − <P>$95.24</P> = $4.76 = 5% × $95.24
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'premium-loss',
+    deck: 'pull',
+    topic: 'Coupon',
+    kind: 'choice',
+    prompt: 'A bond priced above $100 loses a little value every year, even though yields do not move. Have its owners lost money?',
+    options: ['Yes, the price fell', 'No, the coupons make up for it', 'Only if they sell'],
+    answer: 1,
+    answerText: 'No, the coupons make up for it',
+    explain: (
+      <>
+        The <C>coupons</C> are bigger than the <Y /> needs, and the price drop exactly uses up the extra. Coupon plus price
+        change still earns the <Y /> each year.
       </>
     ),
   },

@@ -20,9 +20,12 @@ export type Ctx = {
   /** True once the scene's opening animation has finished on this visit. */
   done: boolean
   markDone: () => void
-  /** The price you pay, for scenes that start from a price and find the yield. */
-  target: number
-  setTarget: (price: number) => void
+  /**
+   * A second number some decks need besides the terms: the price you pay
+   * (yield), the move in yield (duration), or the years passed (pull to par).
+   */
+  aux: number
+  setAux: (value: number) => void
   /** Opens the quiz: every walkthrough question, or one deep dive's. */
   openQuiz: (deck?: string) => void
 }
@@ -48,8 +51,8 @@ export type Scene = {
   beats: ((ctx: Ctx) => ReactNode)[]
   /** Terms set when the scene opens. */
   enter?: (terms: Terms) => Partial<Terms>
-  /** The price you pay, set when the scene opens. */
-  target?: number
+  /** The value of `aux` when the scene opens. */
+  aux?: number
   /** Terms set when a beat is reached. */
   onBeat?: Partial<Record<number, (terms: Terms) => Partial<Terms>>>
   /** Equations shown above the chart, built up beat by beat. */

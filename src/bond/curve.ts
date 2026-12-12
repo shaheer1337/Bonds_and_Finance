@@ -81,3 +81,28 @@ export function searchPath(target: number, shape: { years: number; couponPct: nu
 export function currentYield(couponPct: number, cost: number): number {
   return (couponPct / cost) * 100
 }
+
+/**
+ * Macaulay duration in years: the average wait for your money, each payment
+ * weighted by what it is worth today. The balance point of the cash flows.
+ */
+export function duration(terms: Terms): number {
+  const list = payments(terms)
+  const total = list.reduce((sum, item) => sum + item.presentValue, 0)
+  return list.reduce((sum, item) => sum + item.year * item.presentValue, 0) / total
+}
+
+/** Duration ÷ (1 + yield): the % price change for a 1% move in yield, by the straight-line rule. */
+export function modifiedDuration(terms: Terms): number {
+  return duration(terms) / (1 + terms.yieldPct / 100)
+}
+
+/** How fast the price changes with the yield, per percentage point, at this point on the curve. */
+export function slope(terms: Terms, h = 0.01): number {
+  return (price({ ...terms, yieldPct: terms.yieldPct + h }) - price({ ...terms, yieldPct: terms.yieldPct - h })) / (2 * h)
+}
+
+/** The straight-line estimate of the price after the yield moves by `shift` points. */
+export function estimate(terms: Terms, shift: number): number {
+  return price(terms) * (1 - (modifiedDuration(terms) * shift) / 100)
+}

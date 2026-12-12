@@ -144,3 +144,11 @@ export function CouponSlider({ value, onChange }: { value: number; onChange: (va
 export function PriceSlider({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
   return <Slider label="Price you pay" min={min} max={max} step={0.5} value={value} digits={2} prefix="$" suffix="" tone="price" onChange={onChange} />
 }
+
+export function ShiftSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return <Slider label="Yield move" min={-3} max={3} step={0.1} value={value} digits={1} suffix="%" tone="yield" onChange={onChange} />
+}
+
+export function PassedSlider({ value, max, onChange }: { value: number; max: number; onChange: (value: number) => void }) {
+  return <Slider label="Years passed" min={0} max={max} step={0.1} value={value} digits={1} suffix="years" tone="maturity" onChange={onChange} />
+}

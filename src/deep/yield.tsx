@@ -120,7 +120,7 @@ function HuntReadout({ yieldPct }: { yieldPct: number }) {
 }
 
 /** Pick a bond and a price; see where they meet. */
-function YieldLab({ terms, set, target, setTarget, openQuiz }: Ctx) {
+function YieldLab({ terms, set, aux: target, setAux: setTarget, openQuiz }: Ctx) {
   const shape = { years: terms.years, couponPct: terms.couponPct }
   const min = Math.ceil(priceAt(YIELD_MAX, shape) + 0.5)
   const max = Math.floor(Math.min(150, priceAt(0, shape)) - 0.5)
@@ -166,7 +166,7 @@ const scenes: Scene[] = [
     id: 'ask',
     chapter: 'yield',
     title: <Y>What yield does this bond give me?</Y>,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: YTM }),
     beats: [
       () => (
@@ -232,7 +232,7 @@ const scenes: Scene[] = [
     id: 'picture',
     chapter: 'yield',
     title: <Y>Can a picture find it?</Y>,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: YTM }),
     beats: [
       () => (
@@ -259,7 +259,7 @@ const scenes: Scene[] = [
     id: 'guess',
     chapter: 'yield',
     title: <Y>So can we just guess?</Y>,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: GUESSES[0] }),
     onBeat: { 1: () => ({ yieldPct: GUESSES[1] }), 2: () => ({ yieldPct: GUESSES[2] }), 3: () => ({ yieldPct: GUESSES[3] }), 4: () => ({ yieldPct: GUESSES[4] }) },
     beats: [
@@ -338,7 +338,7 @@ const scenes: Scene[] = [
     id: 'name',
     chapter: 'yield',
     title: <Y>What is that yield called?</Y>,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: YTM }),
     beats: [
       () => (
@@ -365,7 +365,7 @@ const scenes: Scene[] = [
     id: 'current',
     chapter: 'yield',
     title: <Y>Isn't the yield just coupon ÷ price?</Y>,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: YTM }),
     beats: [
       () => (
@@ -387,12 +387,12 @@ const scenes: Scene[] = [
         </>
       ),
     ],
-    visual: ({ target }) => (
+    visual: ({ aux: target }) => (
       <div className="compare-stage">
         <YieldCompare couponPct={BOND.couponPct} cost={target} ytm={solveYield(target, BOND)} />
       </div>
     ),
-    controls: ({ beat, target, setTarget }) =>
+    controls: ({ beat, aux: target, setAux: setTarget }) =>
       beat >= 2 ? <PriceSlider value={target} min={80} max={125} onChange={setTarget} /> : null,
   },
   {
@@ -400,7 +400,7 @@ const scenes: Scene[] = [
     chapter: 'yield',
     title: 'Yield, in depth',
     ask: false,
-    target: COST,
+    aux: COST,
     enter: () => ({ ...BOND, yieldPct: YTM }),
     beats: [
       () => (

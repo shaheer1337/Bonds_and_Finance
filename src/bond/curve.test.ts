@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentYield, grown, payments, price, solveYield } from './curve.ts'
+import { currentYield, duration, estimate, grown, modifiedDuration, payments, price, slope, solveYield } from './curve.ts'
 import { priceBond } from './math.ts'
 
 describe('price', () => {
@@ -73,5 +73,33 @@ describe('solveYield', () => {
 describe('currentYield', () => {
   it('divides the coupon by the price', () => {
     expect(currentYield(6, 120)).toBeCloseTo(5, 9)
+  })
+})
+
+describe('duration', () => {
+  it('equals maturity for a zero-coupon bond', () => {
+    expect(duration({ yieldPct: 5, years: 10, couponPct: 0 })).toBeCloseTo(10, 9)
+  })
+
+  it('matches the full model', () => {
+    for (const terms of [
+      { yieldPct: 5, years: 10, couponPct: 5 },
+      { yieldPct: 3, years: 25, couponPct: 8 },
+    ]) {
+      const full = priceBond({ face: 100, couponRate: terms.couponPct / 100, yieldRate: terms.yieldPct / 100, years: terms.years, frequency: 1 })
+      expect(duration(terms)).toBeCloseTo(full.macaulayDuration, 9)
+      expect(modifiedDuration(terms)).toBeCloseTo(full.modifiedDuration, 9)
+    }
+  })
+
+  it('gives the slope of the curve: price × modified duration per point', () => {
+    const terms = { yieldPct: 5, years: 10, couponPct: 5 }
+    expect(slope(terms)).toBeCloseTo((-price(terms) * modifiedDuration(terms)) / 100, 3)
+  })
+
+  it('underestimates the price both ways, because the curve bends', () => {
+    const terms = { yieldPct: 5, years: 10, couponPct: 5 }
+    expect(estimate(terms, 1)).toBeCloseTo(92.28, 2)
+    for (const shift of [-3, -1, 1, 3]) expect(estimate(terms, shift)).toBeLessThan(price({ ...terms, yieldPct: 5 + shift }))
   })
 })

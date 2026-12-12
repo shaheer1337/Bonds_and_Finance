@@ -568,3 +568,45 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
 .hub-quiz { margin-top: 22px; }
 .deep-kicker { margin: 0 0 2px; color: var(--yellow); }
 .slider.tone-price .slider-box { width: 7ch; }
+
+/* ── Duration deep dive ──────────────────────────────────── */
+.curve-chart .tangent-line { stroke: var(--purple); stroke-width: 2; }
+.curve-chart .shift-drop { stroke: #555; stroke-width: 1; stroke-dasharray: 3 5; }
+.curve-chart .gap-line { stroke: #fc6255; stroke-width: 2.5; }
+.curve-chart .est-ring { fill: var(--bg); stroke: var(--purple); stroke-width: 2.5; }
+.curve-chart .act-dot { fill: var(--teal); stroke: var(--bg); stroke-width: 2; }
+.curve-chart .est-tag { font-family: var(--mono); font-size: 13px; fill: var(--purple); }
+.curve-chart .act-tag { font-family: var(--mono); font-size: 13px; fill: var(--teal); }
+.seesaw .beam { stroke: #cfcfcf; stroke-width: 4; stroke-linecap: round; }
+.seesaw .weight { fill: rgba(92, 208, 179, 0.75); }
+.seesaw .weight.last { fill: rgba(240, 172, 95, 0.85); }
+.seesaw .weight-label { font-family: var(--mono); font-size: 12px; fill: #bdbdbd; }
+.seesaw .pivot { fill: var(--blue); }
+.seesaw .pivot-label { font-family: var(--mono); font-size: 14px; fill: var(--blue); }
+.seesaw .axis { stroke: #444; stroke-width: 1; }
+.seesaw .tick-label { font-family: var(--mono); font-size: 12px; fill: #7d7d7d; }
+
+/* Duration readout: rule vs actual. */
+.estimate-table { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 16px; border-radius: 14px; border: 1px solid #3a3a3a; background: #222; }
+.estimate-table .estimate-head { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; font-family: var(--mono); }
+.estimate-table .num-cell { font-family: var(--mono); text-align: right; }
+.estimate-table .muted { color: var(--muted); }
+
+/* ── Pull to par ─────────────────────────────────────────── */
+.pull-chart .face-line { stroke: var(--gold); stroke-width: 1.2; stroke-dasharray: 3 6; opacity: 0.8; }
+.pull-chart .maturity-line { stroke: #555; stroke-width: 1; stroke-dasharray: 2 6; }
+.pull-chart .maturity-tag { font-family: var(--sans); font-size: 12px; fill: #8a8a8a; }
+.pull-chart .now-line { stroke: var(--blue); stroke-width: 1.2; opacity: 0.6; }
+.pull-chart .pull-path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.pull-chart .pull-dot { stroke: var(--bg); stroke-width: 2.5; }
+.pull-chart .pull-tag, .pull-chart .pull-value { font-family: var(--mono); font-size: 13px; }
+.pull-chart .premium .pull-path { stroke: var(--green); }
+.pull-chart .premium .pull-dot { fill: var(--green); }
+.pull-chart .premium text { fill: var(--green); }
+.pull-chart .par .pull-path { stroke: var(--gold); }
+.pull-chart .par .pull-dot { fill: var(--gold); }
+.pull-chart .par text { fill: var(--gold); }
+.pull-chart .discount .pull-path { stroke: var(--purple); }
+.pull-chart .discount .pull-dot { fill: var(--purple); }
+.pull-chart .discount text { fill: var(--purple); }
+.corner .estimate-table { font-size: 0.85rem; padding: 8px 12px; background: rgba(28, 28, 28, 0.88); }
