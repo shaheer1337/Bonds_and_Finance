@@ -2,6 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Terms } from './bond/curve.ts'
 import { YIELD_MAX } from './bond/curve.ts'
 import { deckById, deckFor, PLANNED } from './deep/index.ts'
+
+const SAVED = 'plain-bond.finished'
+const loadFinished = () => {
+  try {
+    return new Set<string>(JSON.parse(localStorage.getItem(SAVED) ?? '[]'))
+  } catch {
+    return new Set<string>()
+  }
+}
 import { Hub } from './Hub.tsx'
 import { QUESTIONS } from './quiz/questions.tsx'
 import { Quiz } from './quiz/Quiz.tsx'
@@ -56,6 +65,20 @@ export default function App() {
   const [view, setView] = useState<View>({ kind: 'deck' })
   /** The visit on which the scene's opening animation finished. */
   const [doneVisit, setDoneVisit] = useState(-1)
+  /** Deep dives read to the end, kept between visits; they open the next level. */
+  const [finishedDecks, setFinishedDecks] = useState(loadFinished)
+  const finishDeck = useCallback((id: string) => {
+    setFinishedDecks((current) => {
+      if (current.has(id)) return current
+      const next = new Set(current).add(id)
+      try {
+        localStorage.setItem(SAVED, JSON.stringify([...next]))
+      } catch {
+        // Private windows may refuse storage; progress then lasts for this visit only.
+      }
+      return next
+    })
+  }, [])
 
   const scenes = scenesOf(deck)
   const last = scenes.length - 1
@@ -93,11 +116,12 @@ export default function App() {
     } else if (index < last) {
       go(deck, index + 1)
     } else if (deepDeck) {
+      finishDeck(deepDeck.id)
       openHub(deepDeck.chapter)
     } else {
       go(MAIN, 0)
     }
-  }, [step, go, index, last, scene, deck, deepDeck, openHub])
+  }, [step, go, index, last, scene, deck, deepDeck, openHub, finishDeck])
 
   const back = useCallback(() => {
     if (step > 0) setStep(step - 1)
@@ -187,13 +211,10 @@ export default function App() {
         <main className="scroll">
           <Hub
             chapter={view.chapter}
-            deck={deckFor(view.chapter)}
+            finished={finishedDecks}
             onReplay={() => go(MAIN, SCENES.findIndex((item) => item.chapter === view.chapter))}
-            onDeep={() => {
-              const found = deckFor(view.chapter)
-              if (found) go(found.id, 0)
-            }}
-            onQuiz={() => openQuiz(deckFor(view.chapter)?.id)}
+            onOpen={(id) => go(id, 0)}
+            onQuiz={(id) => openQuiz(id)}
           />
         </main>
       ) : (

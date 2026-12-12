@@ -63,6 +63,17 @@ export function PullChart({ years, bonds, passed }: { years: number; bonds: Pull
   const yTicks: number[] = []
   for (let tick = Math.ceil(lo / yStep) * yStep; tick <= hi; tick += yStep) yTicks.push(tick)
 
+  // Labels: above a falling (premium) path, below a rising (discount) one, then nudged so none overlap.
+  const GAP = 20
+  const labels = bonds
+    .map((bond, i) => ({ i, y: yOf(at(i, eased.passed)) + (bond.tone === 'discount' ? 24 : -14) }))
+    .sort((a, b) => a.y - b.y)
+  for (let k = 1; k < labels.length; k += 1) labels[k].y = Math.max(labels[k].y, labels[k - 1].y + GAP)
+  const overflow = labels.length ? labels[labels.length - 1].y - (T + plotH - 6) : 0
+  if (overflow > 0) labels.forEach((item) => (item.y -= overflow))
+  // Slides with the dot, and stops short of the right edge rather than flipping sides.
+  const labelX = Math.min(xOf(eased.passed) + 14, L + plotW - 190)
+
   return (
     <svg
       className="chart pull-chart"
@@ -95,22 +106,21 @@ export function PullChart({ years, bonds, passed }: { years: number; bonds: Pull
       <line className="maturity-line" x1={xOf(eased.years)} x2={xOf(eased.years)} y1={T} y2={T + plotH} />
       <line className="now-line" x1={xOf(eased.passed)} x2={xOf(eased.passed)} y1={T} y2={T + plotH} />
 
-      {bonds.map((bond, i) => {
-        const now = at(i, eased.passed)
-        const start = at(i, 0)
-        return (
-          <g key={i} className={`pull ${bond.tone}`} opacity={shapes[i].on}>
-            <path className="pull-path" d={path(i)} />
-            <text className="pull-tag" x={L + 8} y={yOf(start) + (bond.tone === 'discount' ? 22 : -12)}>
-              {bond.label}
-            </text>
-            <circle className="pull-dot" cx={xOf(eased.passed)} cy={yOf(now)} r={6.5} />
-            <text className="pull-value" x={xOf(eased.passed) + 12} y={yOf(now) + (bond.tone === 'discount' ? 18 : -10)}>
-              {usd(now, 2)}
-            </text>
-          </g>
-        )
-      })}
+      {bonds.map((bond, i) => (
+        <g key={i} className={`pull ${bond.tone}`} opacity={shapes[i].on}>
+          <path className="pull-path" d={path(i)} />
+          <circle className="pull-dot" cx={xOf(eased.passed)} cy={yOf(at(i, eased.passed))} r={6.5} />
+        </g>
+      ))}
+      {/* One label per bond rides with its dot: name and price together, kept apart from each other and inside the chart. */}
+      {labels.map((item) => (
+        <text key={item.i} className={`pull-label ${bonds[item.i].tone}`} x={labelX} y={item.y} opacity={shapes[item.i].on}>
+          <tspan className="pull-tag">{bonds[item.i].label}</tspan>
+          <tspan className="pull-value" dx={8}>
+            {usd(at(item.i, eased.passed), 2)}
+          </tspan>
+        </text>
+      ))}
     </svg>
   )
 }

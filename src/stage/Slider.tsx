@@ -35,7 +35,7 @@ export function Slider({
   value: number
   digits: number
   suffix: string
-  tone: 'yield' | 'maturity' | 'coupon' | 'price'
+  tone: 'yield' | 'maturity' | 'coupon' | 'price' | 'risk'
   /** Shown before the box, such as $. */
   prefix?: string
   onChange: (value: number) => void

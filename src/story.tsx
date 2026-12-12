@@ -67,6 +67,8 @@ export type Scene = {
 export type Deck = {
   id: string
   chapter: ChapterId
+  /** How deep it goes: the walkthrough is level 1, the first deep dives level 2 (the default), and so on. */
+  level?: number
   /** The question the deck answers, shown on its chapter page. */
   title: string
   blurb: string
@@ -292,7 +294,8 @@ export const SCENES: Scene[] = [
     visual: ({ beat, terms, set, visit, shown, markDone }) => (
       <CurveChart
         terms={terms}
-        trace={shown && beat === 0 ? `trace-${visit}` : null}
+        trace={beat === 0 ? `trace-${visit}` : null}
+        tracePaused={!shown}
         onTraceEnd={() => {
           set({ yieldPct: 12 })
           markDone()

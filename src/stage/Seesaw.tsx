@@ -1,5 +1,7 @@
+import { useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
 import { useSmooth } from '../anim.ts'
-import { duration, payments } from '../bond/curve.ts'
+import { duration, payments, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
 
@@ -11,12 +13,31 @@ const BEAM = 200
 const TALL = 140
 
 /**
- * The payments as weights on a beam, each as heavy as it is worth today.
- * The pivot that balances the beam sits at the bond's duration. With the
- * pivot in the middle, the beam tips toward the heavy end.
+ * The payments as weights on a beam, each as heavy as it is worth today; all
+ * of them together are the price, shown in the corner. The pivot that
+ * balances the beam sits at the bond's duration. With the pivot in the
+ * middle, the beam tips toward the heavy end. With `onDuration`, the reader
+ * can drag the pivot, and the scene works out the bond that balances there.
  */
-export function Seesaw({ terms, pivot }: { terms: Terms; pivot: 'hidden' | 'middle' | 'balance' }) {
+export function Seesaw({
+  terms,
+  pivot,
+  onDuration,
+}: {
+  terms: Terms
+  pivot: 'hidden' | 'middle' | 'balance'
+  onDuration?: (years: number) => void
+}) {
   const balance = duration(terms)
+  const svg = useRef<SVGSVGElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const draggable = onDuration != null && pivot === 'balance'
+  const yearAt = (event: PointerEvent) => {
+    const box = svg.current?.getBoundingClientRect()
+    if (!box) return balance
+    const x = ((event.clientX - box.left) / box.width) * W
+    return Math.max(0, Math.min(terms.years, ((x - L) / (W - L - R)) * terms.years))
+  }
   const eased = useSmooth({
     yieldPct: terms.yieldPct,
     couponPct: terms.couponPct,
@@ -34,14 +55,32 @@ export function Seesaw({ terms, pivot }: { terms: Terms; pivot: 'hidden' | 'midd
   // Tip toward the heavy side while the pivot is off balance; level once it is under the balance point.
   const tilt = eased.pivotOn * Math.max(-9, Math.min(9, ((eased.balance - eased.pivot) / Math.max(1, eased.years)) * 40))
   const px = xOf(eased.pivot)
+  // The pivot's label slides with it but stays inside the chart.
+  const lx = Math.max(90, Math.min(W - 90, px))
 
   return (
     <svg
-      className="chart seesaw"
+      ref={svg}
+      className={`chart seesaw${draggable ? ' can-drag' : ''}${dragging ? ' dragging' : ''}`}
+      onPointerDown={
+        draggable
+          ? (event) => {
+              event.currentTarget.setPointerCapture(event.pointerId)
+              setDragging(true)
+              onDuration(yearAt(event))
+            }
+          : undefined
+      }
+      onPointerMove={draggable && dragging ? (event) => onDuration(yearAt(event)) : undefined}
+      onPointerUp={() => setDragging(false)}
+      onPointerCancel={() => setDragging(false)}
       viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={`Each payment drawn as a weight, as heavy as it is worth today. They balance at ${balance.toFixed(2)} years, the bond's duration.`}
     >
+      <text className="seesaw-total" x={L} y={24}>
+        All weights together = the price today: <tspan className="tone-price">{usd(price(terms), 2)}</tspan>
+      </text>
       <g transform={`rotate(${tilt} ${px} ${BEAM})`}>
         <line className="beam" x1={xOf(0)} x2={xOf(eased.years)} y1={BEAM} y2={BEAM} />
         {list.map((item) => {
@@ -63,9 +102,14 @@ export function Seesaw({ terms, pivot }: { terms: Terms; pivot: 'hidden' | 'midd
       {eased.pivotOn > 0.01 ? (
         <g opacity={eased.pivotOn}>
           <path className="pivot" d={`M ${px} ${BEAM + 3} L ${px - 18} ${BEAM + 36} L ${px + 18} ${BEAM + 36} Z`} />
-          <text className="pivot-label" x={px} y={BEAM + 56} textAnchor="middle">
+          <text className="pivot-label" x={lx} y={BEAM + 56} textAnchor="middle">
             {pivot === 'balance' ? `duration ${eased.pivot.toFixed(2)} years` : 'middle'}
           </text>
+          {draggable && !dragging ? (
+            <text className="pivot-hint" x={lx} y={BEAM + 74} textAnchor="middle">
+              ◂ drag ▸
+            </text>
+          ) : null}
         </g>
       ) : null}
 

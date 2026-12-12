@@ -1,4 +1,4 @@
-import { duration, estimate, modifiedDuration, payments, price } from '../bond/curve.ts'
+import { couponForDuration, duration, estimate, modifiedDuration, payments, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { factor, usd } from '../format.ts'
 import { CurveChart } from '../stage/CurveChart.tsx'
@@ -16,7 +16,7 @@ const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${
 const moved = (terms: Terms, shift: number) => price({ ...terms, yieldPct: terms.yieldPct + shift })
 
 /** The rule-of-thumb price against the real one, after the yield moves. */
-function MoveReadout({ terms, shift }: { terms: Terms; shift: number }) {
+export function MoveReadout({ terms, shift }: { terms: Terms; shift: number }) {
   const guess = estimate(terms, shift)
   const real = moved(terms, shift)
   return (
@@ -36,6 +36,12 @@ function MoveReadout({ terms, shift }: { terms: Terms; shift: number }) {
 
 const shiftSlider = ({ aux, setAux }: Ctx) => <ShiftSlider value={aux} onChange={setAux} />
 
+/** Dragging the pivot asks for a duration; the coupon that gives it, keeping the maturity, follows. */
+export const toDuration =
+  ({ terms, set }: Pick<Ctx, 'terms' | 'set'>) =>
+  (years: number) =>
+    set({ couponPct: couponForDuration(years, terms) })
+
 /** Pick a bond, move the yield, compare the rule with the real price. */
 function DurationLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
   const shift = Math.max(-terms.yieldPct, Math.min(12 - terms.yieldPct, aux))
@@ -48,7 +54,7 @@ function DurationLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
         </div>
         <div className="play-cell">
           <span className="cell-title">Payments weighted by what they are worth today</span>
-          <Seesaw terms={terms} pivot="balance" />
+          <Seesaw terms={terms} pivot="balance" onDuration={toDuration({ terms, set })} />
         </div>
       </div>
       <div className="play-side">
@@ -109,8 +115,9 @@ const scenes: Scene[] = [
         const last = payments(terms).at(-1)!
         return (
           <>
-            The final payment, <C>$5</C> + <F />, is worth {usd(last.presentValue, 2)} today: {pct((last.presentValue / price(terms)) * 100, 0)} of
-            the <P>price</P>.
+            The final payment, <C>$5</C> + <F />, is worth {usd(last.presentValue, 2)} today:{' '}
+            {pct((last.presentValue / price(terms)) * 100, 0)} of the <P>{usd(price(terms), 2)}</P> price. All the weights
+            together make up the price.
           </>
         )
       },
@@ -133,11 +140,13 @@ const scenes: Scene[] = [
       () => (
         <>
           A zero-coupon bond has all its weight at <M>maturity</M>, so its duration is its maturity. Bigger <C>coupons</C>{' '}
-          pull the balance point earlier. Try it.
+          pull the balance point earlier. Drag the pivot, and the <C>coupon</C> follows; or move the sliders.
         </>
       ),
     ],
-    visual: ({ beat, terms }) => <Seesaw terms={terms} pivot={beat === 0 ? 'middle' : 'balance'} />,
+    visual: ({ beat, terms, set }) => (
+      <Seesaw terms={terms} pivot={beat === 0 ? 'middle' : 'balance'} onDuration={beat >= 3 ? toDuration({ terms, set }) : undefined} />
+    ),
     controls: ({ beat, terms, set }) =>
       beat >= 3 ? (
         <>
@@ -153,9 +162,10 @@ const scenes: Scene[] = [
     enter: () => BOND,
     aux: 1,
     beats: [
-      () => (
+      ({ terms }) => (
         <>
-          Rule of thumb: for each 1% move in <Y />, the <P>price</P> moves about <M>duration</M> % the other way.
+          Rule of thumb: for each 1% move in <Y />, the <P>price</P> moves about <M>duration</M> % the other way. Here
+          that is about {duration(terms).toFixed(2)}% for a 1% rise.
         </>
       ),
       ({ terms }) => (
@@ -165,17 +175,24 @@ const scenes: Scene[] = [
           {modifiedDuration(terms).toFixed(2)}%.
         </>
       ),
+      ({ terms }) => (
+        <>
+          Now draw the rule on the price–yield chart. It is a <span className="tone-purple">straight line</span> through
+          today's <P>price</P>, falling {modifiedDuration(terms).toFixed(2)}% of the price for each 1% of <Y />.
+        </>
+      ),
       ({ terms, aux }) => (
         <>
-          On the chart, the rule is a straight line touching the curve. For a {signed(aux)} move it says{' '}
-          <span className="tone-purple">{usd(estimate(terms, aux), 2)}</span>; the real price is{' '}
-          <P>{usd(moved(terms, aux), 2)}</P>.
+          Move the <Y />. The <span className="tone-purple">line</span> gives the rule's price,{' '}
+          <span className="tone-purple">{usd(estimate(terms, aux), 2)}</span> for a {signed(aux)} move; the curve gives the
+          real one, <P>{usd(moved(terms, aux), 2)}</P>.
         </>
       ),
     ],
-    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={{ shift: beat >= 2 ? aux : 0 }} />,
-    corner: (ctx) => (ctx.beat >= 2 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
-    controls: (ctx) => (ctx.beat >= 2 ? shiftSlider(ctx) : null),
+    // One piece at a time: the curve alone, then the line fades in, then the move and its readout.
+    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={beat >= 2 ? { shift: beat >= 3 ? aux : 0 } : null} />,
+    corner: (ctx) => (ctx.beat >= 3 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
+    controls: (ctx) => (ctx.beat >= 3 ? shiftSlider(ctx) : null),
   },
   {
     id: 'bend',
@@ -200,7 +217,8 @@ const scenes: Scene[] = [
       ),
       () => (
         <>
-          That bend is called <strong>convexity</strong>. Longer bonds, and bonds with smaller <C>coupons</C>, bend more.
+          That bend is called <strong>convexity</strong>. Some bonds bend more than others; the next level's dive,{' '}
+          <em>Why do some bonds bend more?</em>, shows why.
         </>
       ),
     ],

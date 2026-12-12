@@ -106,3 +106,40 @@ export function slope(terms: Terms, h = 0.01): number {
 export function estimate(terms: Terms, shift: number): number {
   return price(terms) * (1 - (modifiedDuration(terms) * shift) / 100)
 }
+
+/**
+ * The coupon that gives a bond this duration, keeping its maturity and yield:
+ * the reverse of duration(). Bigger coupons pull the balance point earlier,
+ * so the search halves the coupon range. Clamped to 0%–`maxCoupon`.
+ */
+export function couponForDuration(target: number, shape: { years: number; yieldPct: number }, maxCoupon = 12): number {
+  const at = (couponPct: number) => duration({ ...shape, couponPct })
+  if (target >= at(0)) return 0
+  if (target <= at(maxCoupon)) return maxCoupon
+  let lo = 0
+  let hi = maxCoupon
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2
+    if (at(mid) > target) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/**
+ * Convexity: how much the price–yield curve bends. Each payment's share of
+ * the price, times t × (t + 1), divided by (1 + yield)². A far payment counts
+ * roughly t² times, so late cash bends the curve far more than early cash.
+ */
+export function convexity(terms: Terms): number {
+  const g = 1 + terms.yieldPct / 100
+  const total = price(terms)
+  const sum = payments(terms).reduce((acc, item) => acc + item.presentValue * item.year * (item.year + 1), 0)
+  return sum / (total * g * g)
+}
+
+/** The rule of thumb with the bend added: −modified duration × move + ½ × convexity × move². */
+export function estimateWithBend(terms: Terms, shift: number): number {
+  const dy = shift / 100
+  return price(terms) * (1 - modifiedDuration(terms) * dy + 0.5 * convexity(terms) * dy * dy)
+}

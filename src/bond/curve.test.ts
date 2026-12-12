@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentYield, duration, estimate, grown, modifiedDuration, payments, price, slope, solveYield } from './curve.ts'
+import { convexity, couponForDuration, estimateWithBend, currentYield, duration, estimate, grown, modifiedDuration, payments, price, slope, solveYield } from './curve.ts'
 import { priceBond } from './math.ts'
 
 describe('price', () => {
@@ -101,5 +101,40 @@ describe('duration', () => {
     const terms = { yieldPct: 5, years: 10, couponPct: 5 }
     expect(estimate(terms, 1)).toBeCloseTo(92.28, 2)
     for (const shift of [-3, -1, 1, 3]) expect(estimate(terms, shift)).toBeLessThan(price({ ...terms, yieldPct: 5 + shift }))
+  })
+})
+
+describe('couponForDuration', () => {
+  it('reverses duration', () => {
+    for (const couponPct of [0.5, 3, 7.5]) {
+      const terms = { yieldPct: 5, years: 10, couponPct }
+      expect(couponForDuration(duration(terms), terms)).toBeCloseTo(couponPct, 6)
+    }
+  })
+
+  it('stops at a zero coupon when asked for more than the maturity', () => {
+    expect(couponForDuration(12, { years: 10, yieldPct: 5 })).toBe(0)
+  })
+})
+
+describe('convexity', () => {
+  it('matches the bend of the curve', () => {
+    const terms = { yieldPct: 5, years: 10, couponPct: 5 }
+    const h = 0.01
+    const p = (y: number) => price({ ...terms, yieldPct: y })
+    const numeric = (p(5 + h) - 2 * p(5) + p(5 - h)) / (h / 100) ** 2 / p(5)
+    expect(convexity(terms)).toBeCloseTo(numeric, 2)
+  })
+
+  it('is bigger for longer bonds and smaller coupons', () => {
+    const base = { yieldPct: 5, years: 10, couponPct: 5 }
+    expect(convexity({ ...base, years: 30 })).toBeGreaterThan(convexity(base))
+    expect(convexity({ ...base, couponPct: 0 })).toBeGreaterThan(convexity(base))
+  })
+
+  it('makes the rule land closer to the real price', () => {
+    const terms = { yieldPct: 5, years: 30, couponPct: 5 }
+    const real = price({ ...terms, yieldPct: 8 })
+    expect(Math.abs(estimateWithBend(terms, 3) - real)).toBeLessThan(Math.abs(estimate(terms, 3) - real) / 3)
   })
 })

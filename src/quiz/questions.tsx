@@ -11,7 +11,7 @@ import type { Gradable } from './grade.ts'
 
 export type Question = Gradable & {
   id: string
-  topic: 'Price' | 'Yield' | 'Maturity' | 'Coupon'
+  topic: 'Price' | 'Yield' | 'Maturity' | 'Coupon' | 'Credit'
   prompt: ReactNode
   /** Options for multiple choice. */
   options?: string[]
@@ -598,6 +598,63 @@ export const QUESTIONS: Question[] = [
     ),
     visual: <CurveChart terms={{ yieldPct: 5, years: 10, couponPct: 5 }} tangent={{ shift: 3 }} />,
   },
+  // ── Deep dive: convexity ──────────────────────────────────
+  {
+    id: 'bend-maturity',
+    deck: 'convexity',
+    topic: 'Maturity',
+    kind: 'choice',
+    prompt: 'Two bonds both cost $100 and pay a 5% coupon: one matures in 5 years, the other in 25. Whose price–yield curve bends more?',
+    options: ['The 5-year', 'The 25-year', 'They bend the same'],
+    answer: 1,
+    answerText: 'The 25-year',
+    explain: (
+      <>
+        A payment's bend grows with roughly years², so far-off payments bend far more. The 25-year bond has much of its
+        weight decades away.
+      </>
+    ),
+  },
+  {
+    id: 'bend-coupon',
+    deck: 'convexity',
+    topic: 'Maturity',
+    kind: 'choice',
+    prompt: 'Two 10-year bonds at the same yield: a zero-coupon bond and a 10% coupon bond. Which bends more?',
+    options: ['The zero-coupon bond', 'The 10% coupon bond', 'They bend the same'],
+    answer: 0,
+    answerText: 'The zero-coupon bond',
+    explain: (
+      <>
+        The zero-coupon bond keeps all its weight at year 10, where the bend is biggest. Big <C>coupons</C> move weight to
+        the early years, where each payment's curve is nearly straight.
+      </>
+    ),
+  },
+  {
+    id: 'bend-rule',
+    deck: 'convexity',
+    topic: 'Maturity',
+    kind: 'fill',
+    prompt: 'A bond costs $100, with modified duration 10 and convexity 150. Yields rise 2%. What does the rule with the bend give?',
+    prefix: '$',
+    answer: 83,
+    tolerance: 0.05,
+    answerText: '$83',
+    explain: (
+      <>
+        The straight line takes 10 × 2% = 20% off. The bend adds back ½ × 150 × (0.02)² = 3%. So the price changes by about
+        −17%.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <P>$100</P> × (1 − 10 × 0.02 + ½ × 150 × 0.02²) = <P>$83</P>
+        </span>
+      </EqLine>
+    ),
+  },
   // ── Deep dive: pull to par ────────────────────────────────
   {
     id: 'premium-drift',
@@ -652,6 +709,94 @@ export const QUESTIONS: Question[] = [
       <>
         The <C>coupons</C> are bigger than the <Y /> needs, and the price drop exactly uses up the extra. Coupon plus price
         change still earns the <Y /> each year.
+      </>
+    ),
+  },
+  // ── Deep dive: credit risk ────────────────────────────────
+  {
+    id: 'riskier-yield',
+    deck: 'credit',
+    topic: 'Credit',
+    kind: 'choice',
+    prompt: 'Two companies each promise to pay $100 in one year. One is far more likely to go bust. Which bond has the higher yield?',
+    options: ['The riskier company', 'The safer company', 'They are the same'],
+    answer: 0,
+    answerText: 'The riskier company',
+    explain: (
+      <>
+        Buyers pay less for a promise that might be broken. A lower <P>price</P> for the same $100 means a higher <Y />:
+        the extra is the credit spread.
+      </>
+    ),
+  },
+  {
+    id: 'expected-payment',
+    deck: 'credit',
+    topic: 'Credit',
+    kind: 'fill',
+    prompt: 'A bond promises $100 in one year. There is a 20% chance the borrower defaults, and then you get back $50. What do you receive on average?',
+    prefix: '$',
+    answer: 90,
+    tolerance: 0.05,
+    answerText: '$90',
+    explain: <>Weight each outcome by its chance and add them up.</>,
+    math: (
+      <EqLine>
+        <span className="num">0.8 × $100 + 0.2 × $50 = $80 + $10 = $90</span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'risky-price',
+    deck: 'credit',
+    topic: 'Credit',
+    kind: 'fill',
+    prompt: 'A bond pays $90 on average in one year. The safe yield is 5%. Pricing the average like a safe payment, what is the bond worth today?',
+    prefix: '$',
+    answer: 85.71,
+    tolerance: 0.05,
+    answerText: '$85.71',
+    explain: (
+      <>
+        Divide the average payment by one year of safe growth, exactly as for a safe bond.
+      </>
+    ),
+    math: (
+      <EqLine>
+        <span className="num">
+          <P />
+          <Op>=</Op>
+          <Frac top="$90" bottom={<Y>1.05</Y>} />
+          <Op>=</Op>
+          <P>$85.71</P>
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'spread-size',
+    deck: 'credit',
+    topic: 'Credit',
+    kind: 'choice',
+    prompt: 'A safe bond yields 4%. A company bond with the same maturity yields 7%. What is its credit spread?',
+    options: ['3%', '7%', '11%'],
+    answer: 0,
+    answerText: '3%',
+    explain: <>The spread is the extra over the safe yield: 7% − 4% = 3%. It is what buyers demand for the risk of not being paid.</>,
+  },
+  {
+    id: 'downgrade',
+    deck: 'credit',
+    topic: 'Credit',
+    kind: 'choice',
+    prompt: 'A company is downgraded from A to BB. The safe yield does not change. What happens to the price of its bonds?',
+    options: ['It falls', 'It rises', 'It stays the same'],
+    answer: 0,
+    answerText: 'It falls',
+    explain: (
+      <>
+        More risk means buyers want a wider spread, so a higher <Y />. The promised payments are the same, so the{' '}
+        <P>price</P> has to fall.
       </>
     ),
   },

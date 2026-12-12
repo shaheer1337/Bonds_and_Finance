@@ -54,6 +54,7 @@ export function CurveChart({
   showFace = false,
   showParPoint = false,
   trace = null,
+  tracePaused = false,
   onYield,
   hideDot = false,
   hideLabel = false,
@@ -84,6 +85,8 @@ export function CurveChart({
   showParPoint?: boolean
   /** A new key replays the sweep that draws the curve from 0% to 12%. */
   trace?: string | null
+  /** Holds the sweep at its start, for a chart that is still hidden. */
+  tracePaused?: boolean
   onYield?: (yieldPct: number) => void
   hideDot?: boolean
   /** Hide the price next to the dot, for questions that ask for it. */
@@ -94,7 +97,7 @@ export function CurveChart({
   const svgRef = useRef<SVGSVGElement>(null)
   const dragging = useRef(false)
   const clip = useId().replace(/:/g, '')
-  const [sweep, stopSweep] = usePlayback(trace, 2.6)
+  const [sweep, stopSweep] = usePlayback(trace, 2.6, 0.4, tracePaused)
   const tracing = sweep < 1
 
   // Touching the yield during the sweep ends it, so the reader is in control.
@@ -121,7 +124,8 @@ export function CurveChart({
 
   const eased = useSmooth(
     {
-      yieldPct: tracing ? sweep * YIELD_MAX : terms.yieldPct,
+      // On the one render between the sweep ending and the scene moving the yield to 12%, keep aiming at the end, so there is no dip.
+      yieldPct: tracing ? sweep * YIELD_MAX : wasTracing.current && !interrupted.current ? YIELD_MAX : terms.yieldPct,
       years: terms.years,
       couponPct: terms.couponPct,
       gYears: ghost?.terms.years ?? terms.years,
@@ -137,7 +141,8 @@ export function CurveChart({
       tangent: tangent ? 1 : 0,
       shift: tangent?.shift ?? 0,
     },
-    tracing ? 0.03 : 0.16,
+    0.16,
+    tracing ? ['yieldPct'] : [],
   )
 
   const shape = { years: eased.years, couponPct: eased.couponPct }
@@ -160,14 +165,18 @@ export function CurveChart({
   const reach = tracing ? sweep * YIELD_MAX : YIELD_MAX
   const main = line(shape, Math.max(0.0001, reach))
   const fill = `${main} L ${xOf(reach)} ${T + plotH} L ${xOf(0)} ${T + plotH} Z`
-  const dotPrice = price({ ...shape, yieldPct: eased.yieldPct })
-  const dotX = xOf(eased.yieldPct)
+  // During the sweep the eased yield is pinned to the tip of the curve, so the
+  // dot rides it exactly and is already at rest when the sweep hands over.
+  const dotYield = eased.yieldPct
+  const dotPrice = price({ ...shape, yieldPct: dotYield })
+  const dotX = xOf(dotYield)
   const dotY = yOf(dotPrice)
   const ghostEnd = price({ ...ghostShape, yieldPct: YIELD_MAX })
   const mainEnd = price({ ...shape, yieldPct: YIELD_MAX })
   const labelGap = Math.abs(yOf(ghostEnd) - yOf(mainEnd)) < 16
   const ghostDotPrice = price({ ...ghostShape, yieldPct: eased.gYield })
-  const labelLeft = dotX > L + plotW - 90
+  // The price label slides along with the dot and stops short of the right edge, instead of flipping sides.
+  const labelX = Math.min(dotX + 14, L + plotW - 64)
 
   function yieldFrom(event: PointerEvent<SVGElement>): number | null {
     const svg = svgRef.current
@@ -329,6 +338,16 @@ export function CurveChart({
             const right = to < YIELD_MAX - 3
             const anchor = right ? 'start' : 'end'
             const dx = right ? 14 : -14
+            // Actual above, estimate below (or the reverse), pushed apart so they never overlap on small moves.
+            const above = real > guess
+            let actY = yOf(real) + (above ? -8 : 16)
+            let estY = yOf(guess) + (above ? 16 : -8)
+            const gap = above ? estY - actY : actY - estY
+            if (gap < 20) {
+              const push = (20 - gap) / 2
+              actY += above ? -push : push
+              estY += above ? push : -push
+            }
             return (
               <g opacity={eased.tangent}>
                 <g clipPath={`url(#${clip})`}>
@@ -340,10 +359,10 @@ export function CurveChart({
                     <line className="gap-line" x1={xOf(to)} x2={xOf(to)} y1={yOf(guess)} y2={yOf(real)} />
                     <circle className="est-ring" cx={xOf(to)} cy={yOf(guess)} r={6} />
                     <circle className="act-dot" cx={xOf(to)} cy={yOf(real)} r={6} />
-                    <text className="est-tag" x={xOf(to) + dx} y={yOf(guess) + (real > guess ? 16 : -8)} textAnchor={anchor}>
+                    <text className="est-tag" x={xOf(to) + dx} y={estY} textAnchor={anchor}>
                       estimate {usd(guess, 2)}
                     </text>
-                    <text className="act-tag" x={xOf(to) + dx} y={yOf(real) + (real > guess ? -8 : 16)} textAnchor={anchor}>
+                    <text className="act-tag" x={xOf(to) + dx} y={actY} textAnchor={anchor}>
                       actual {usd(real, 2)}
                     </text>
                   </g>
@@ -387,7 +406,7 @@ export function CurveChart({
       {eased.dot > 0.01 ? (
         <g opacity={eased.dot}>
           {hideLabel ? null : (
-            <text className="dot-label" x={dotX + (labelLeft ? -14 : 14)} y={Math.max(T + 12, dotY - 14)} textAnchor={labelLeft ? 'end' : 'start'}>
+            <text className="dot-label" x={labelX} y={Math.max(T + 12, dotY - 16)} textAnchor="start">
               {usd(dotPrice, 2)}
             </text>
           )}
