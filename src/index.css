@@ -704,7 +704,7 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
 .nav-maker[aria-current='true'] { background: var(--blue); color: #1c1c1c; border-color: var(--blue); }
 .maker { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 4vh 0 48px; animation: rise 0.6s var(--ease); }
 .maker h1 { margin: 4px 0 8px; font-size: clamp(2.2rem, 4.5vw, 3.2rem); }
-.maker-grid { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 32px; align-items: start; }
+.maker-grid { display: grid; grid-template-columns: minmax(220px, 270px) 1fr; gap: 32px; align-items: start; }
 .maker-controls { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 12px; }
 .maker-reset { align-self: flex-start; }
 .maker-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -754,3 +754,20 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
 .rate-bar .down { background: #fc6255; }
 .rate-bar .up { background: var(--green); }
 .rate-why { margin: 0; color: #d6d6d6; line-height: 1.5; }
+/* Bond maker, compact: small sliders, the answer up top, details on demand */
+.maker .maker-controls { gap: 10px; }
+.maker .slider-name { font-size: 0.82rem; }
+.maker .slider-value { font-size: 0.95rem; }
+.maker .slider-value small { font-size: 0.75rem; }
+.maker .slider-box { width: 5ch; padding: 0 4px; }
+.maker input[type='range'] { height: 18px; margin: 0; }
+.maker input[type='range']::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; border-width: 2px; }
+.maker input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-width: 2px; }
+.maker .choice-label { font-size: 0.8rem; }
+.maker .choice button { padding: 3px 11px; min-height: 28px; font-size: 0.82rem; }
+.maker-buttons button { padding: 3px 12px; min-height: 28px; font-size: 0.82rem; }
+.maker-lead { margin: 0 0 22px; color: var(--muted); font-size: 1.1rem; }
+.maker-answer { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
+.maker-price { font-family: var(--mono); font-size: 2.6rem; font-variant-numeric: tabular-nums; }
+.maker-says { color: #d6d6d6; font-size: 1.15rem; }
+.maker-panel { display: flex; flex-direction: column; gap: 12px; animation: rise 0.4s var(--ease); }

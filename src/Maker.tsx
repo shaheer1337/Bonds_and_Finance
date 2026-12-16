@@ -127,7 +127,8 @@ function Waterfall({ steps, baseName, name }: { steps: Step[]; baseName: string;
         const top = yOf(Math.max(col.from, col.to))
         const height = Math.max(2, Math.abs(yOf(col.from) - yOf(col.to)))
         const change = col.to - col.from
-        const label = col.kind === 'total' ? usd(col.to, 2) : `${change >= 0 ? '+' : '−'}${usd(Math.abs(change), 2)}`
+        const label =
+          col.kind === 'total' ? usd(col.to, 2) : Math.abs(change) < 0.005 ? '—' : `${change >= 0 ? '+' : '−'}${usd(Math.abs(change), 2)}`
         return (
           <g key={col.key} className={`fall-col ${col.kind}${col.kind !== 'total' && change < 0 ? ' down' : ''}`}>
             <rect x={x(i)} y={top} width={barW} height={height} rx={4} />
@@ -274,6 +275,8 @@ export function Maker({ seed }: { seed?: Design | null }) {
   const [editing, setEditing] = useState<'mine' | 'other'>('mine')
   const [order, setOrder] = useState<StepId[]>(DEFAULT_ORDER)
   const [shift, setShift] = useState(1)
+  /** Which extra detail is open under the chart; none at first, so the page starts simple. */
+  const [panel, setPanel] = useState<'none' | 'why' | 'rates' | 'table'>('none')
 
   const base = against === 'plain' ? PLAIN : other
   const baseName = against === 'plain' ? 'Plain bond' : 'Bond B'
@@ -290,13 +293,15 @@ export function Maker({ seed }: { seed?: Design | null }) {
       return next
     })
 
+  const gap = steps[3].after - steps[0].before
+  const biggest = [...steps].sort((x, y) => Math.abs(y.change) - Math.abs(x.change))[0]
+
   return (
     <div className="maker">
       <p className="kicker">Prototype</p>
       <h1>Bond maker</h1>
-      <p className="hub-blurb">
-        Design a bond and see why it costs what it does. Compare it with the plain bond (10 years, a <C>5%</C> coupon, a{' '}
-        <Y>5%</Y> yield, no risk: <P>$100</P>), or with a second bond of your own.
+      <p className="maker-lead">
+        Move a slider. See what your bond costs, and why.
       </p>
       <div className="maker-grid">
         <div className="maker-controls">
@@ -304,7 +309,7 @@ export function Maker({ seed }: { seed?: Design | null }) {
             label="Compare with"
             value={against}
             options={[
-              ['plain', 'Plain bond'],
+              ['plain', 'Plain $100 bond'],
               ['other', 'Bond B'],
             ]}
             onChange={(value) => {
@@ -314,7 +319,7 @@ export function Maker({ seed }: { seed?: Design | null }) {
           />
           {against === 'other' ? (
             <Choice
-              label="Editing"
+              label="Sliders change"
               value={editing}
               options={[
                 ['mine', 'Bond A'],
@@ -326,7 +331,7 @@ export function Maker({ seed }: { seed?: Design | null }) {
           <Dials design={design} set={set} />
           <div className="maker-buttons">
             <button type="button" onClick={() => (editingOther ? setOther(SECOND) : setMine(PLAIN))}>
-              {editingOther ? 'Reset bond B' : 'Back to the plain bond'}
+              {editingOther ? 'Reset B' : 'Reset'}
             </button>
             {against === 'other' ? (
               <button
@@ -343,48 +348,76 @@ export function Maker({ seed }: { seed?: Design | null }) {
         </div>
 
         <div className="maker-main">
+          {/* The answer first, in one line; everything else is a tap away. */}
+          <div className="maker-answer" role="status">
+            <span className="maker-price tone-price">{usd(priceOf(mine), 2)}</span>
+            <span className="maker-says">
+              {Math.abs(gap) < 0.005 ? (
+                <>The same as {against === 'plain' ? 'the plain bond' : 'Bond B'}. Move a slider to change it.</>
+              ) : (
+                <>
+                  {usd(Math.abs(gap), 2)} {gap > 0 ? 'more' : 'less'} than {against === 'plain' ? 'the plain bond' : 'Bond B'},
+                  mostly because of its <span className={`tone-${TONES[biggest.id]}`}>{NAMES[biggest.id].toLowerCase()}</span>.
+                </>
+              )}
+            </span>
+          </div>
           <Waterfall steps={steps} baseName={baseName} name={name} />
-          <ol className="maker-reasons">
-            {steps.map((step, i) => (
-              <li key={step.id} className={Math.abs(step.change) > 0.005 ? 'active' : 'idle'}>
-                <span className="maker-order">
-                  <button type="button" aria-label={`Explain ${NAMES[step.id]} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Explain ${NAMES[step.id]} later`}
-                    disabled={i === steps.length - 1}
-                    onClick={() => move(i, 1)}
-                  >
-                    ↓
-                  </button>
-                </span>
-                <span className={`maker-step tone-${TONES[step.id]}`}>{NAMES[step.id]}</span>
-                <span>{reason(step, against === 'plain' ? 'the plain bond' : 'Bond B')}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="maker-note">
-            Use the arrows to change the order. Each step is measured from where the one before left the price, so the order
-            changes how the gap is split between the steps, but never the total.
-          </p>
 
-          <h2 className="maker-h2">If the market moves</h2>
           <Choice
-            label="Rates everywhere"
-            value={shift}
+            label="Want more?"
+            value={panel}
             options={[
-              [-1, '−1%'],
-              [1, '+1%'],
-              [2, '+2%'],
+              ['why', 'Why, step by step'],
+              ['rates', 'If rates move'],
+              ['table', 'Side by side'],
             ]}
-            onChange={setShift}
+            onChange={(value) => setPanel(value === panel ? 'none' : value)}
           />
-          <RateMove a={mine} b={base} nameA={name} nameB={baseName} shift={shift} />
-
-          <h2 className="maker-h2">Side by side</h2>
-          <Compare a={mine} b={base} nameA={name} nameB={baseName} />
+          {panel === 'why' ? (
+            <div className="maker-panel">
+              <ol className="maker-reasons">
+                {steps.map((step, i) => (
+                  <li key={step.id} className={Math.abs(step.change) > 0.005 ? 'active' : 'idle'}>
+                    <span className="maker-order">
+                      <button type="button" aria-label={`Explain ${NAMES[step.id]} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Explain ${NAMES[step.id]} later`}
+                        disabled={i === steps.length - 1}
+                        onClick={() => move(i, 1)}
+                      >
+                        ↓
+                      </button>
+                    </span>
+                    <span className={`maker-step tone-${TONES[step.id]}`}>{NAMES[step.id]}</span>
+                    <span>{reason(step, against === 'plain' ? 'the plain bond' : 'Bond B')}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="maker-note">The arrows change the order. That changes how the gap is split, never the total.</p>
+            </div>
+          ) : panel === 'rates' ? (
+            <div className="maker-panel">
+              <Choice
+                label="Rates everywhere"
+                value={shift}
+                options={[
+                  [-1, '−1%'],
+                  [1, '+1%'],
+                  [2, '+2%'],
+                ]}
+                onChange={setShift}
+              />
+              <RateMove a={mine} b={base} nameA={name} nameB={baseName} shift={shift} />
+            </div>
+          ) : panel === 'table' ? (
+            <div className="maker-panel">
+              <Compare a={mine} b={base} nameA={name} nameB={baseName} />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
