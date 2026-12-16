@@ -1,3 +1,4 @@
+import { fromTerms } from '../bond/maker.ts'
 import { couponForDuration, duration, estimate, modifiedDuration, payments, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { factor, usd } from '../format.ts'
@@ -98,7 +99,7 @@ export const toDuration =
     set({ couponPct: couponForDuration(years, terms) })
 
 /** Pick a bond, move the yield, compare the rule with the real price. */
-function DurationLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
+function DurationLab({ terms, set, aux, setAux, openQuiz, openMaker }: Ctx) {
   const shift = Math.max(-terms.yieldPct, Math.min(12 - terms.yieldPct, aux))
   return (
     <div className="playground">
@@ -126,6 +127,9 @@ function DurationLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
         <div className="play-actions">
           <button type="button" className="pill-fill" onClick={() => openQuiz('duration')}>
             Test yourself on this
+          </button>
+          <button type="button" onClick={() => openMaker(fromTerms(terms))}>
+            Open in the bond maker
           </button>
         </div>
       </div>

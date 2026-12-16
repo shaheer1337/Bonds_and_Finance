@@ -1,3 +1,4 @@
+import { fromTerms } from '../bond/maker.ts'
 import { useEffect } from 'react'
 import { useSmooth } from '../anim.ts'
 import { FACE, YIELD_MAX, currentYield, price, solveYield } from '../bond/curve.ts'
@@ -120,7 +121,7 @@ function HuntReadout({ yieldPct }: { yieldPct: number }) {
 }
 
 /** Pick a bond and a price; see where they meet. */
-function YieldLab({ terms, set, aux: target, setAux: setTarget, openQuiz }: Ctx) {
+function YieldLab({ terms, set, aux: target, setAux: setTarget, openQuiz, openMaker }: Ctx) {
   const shape = { years: terms.years, couponPct: terms.couponPct }
   const min = Math.ceil(priceAt(YIELD_MAX, shape) + 0.5)
   const max = Math.floor(Math.min(150, priceAt(0, shape)) - 0.5)
@@ -154,6 +155,9 @@ function YieldLab({ terms, set, aux: target, setAux: setTarget, openQuiz }: Ctx)
         <div className="play-actions">
           <button type="button" className="pill-fill" onClick={() => openQuiz('yield')}>
             Test yourself on this
+          </button>
+          <button type="button" onClick={() => openMaker(fromTerms({ ...terms, yieldPct: ytm ?? terms.yieldPct }))}>
+            Open in the bond maker
           </button>
         </div>
       </div>

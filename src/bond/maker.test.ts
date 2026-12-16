@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAIN, priceOf, spreadOf, walk } from './maker.ts'
+import { PLAIN, priceOf, shifted, spreadOf, walk } from './maker.ts'
 
 describe('bond maker', () => {
   it('prices the plain bond at $100', () => {
@@ -19,5 +19,21 @@ describe('bond maker', () => {
     expect(spreadOf(PLAIN)).toBe(0)
     expect(spreadOf({ ...PLAIN, defaultPct: 4 })).toBeGreaterThan(spreadOf({ ...PLAIN, defaultPct: 1 }))
     expect(spreadOf({ ...PLAIN, defaultPct: 4, recovery: 80 })).toBeLessThan(spreadOf({ ...PLAIN, defaultPct: 4, recovery: 20 }))
+  })
+
+  it('splits the same total whatever the order, and between any two bonds', () => {
+    const a = { couponPct: 8, years: 25, safePct: 4, defaultPct: 3, recovery: 30 }
+    const b = { couponPct: 2, years: 5, safePct: 7, defaultPct: 0, recovery: 40 }
+    const forward = walk(a, b)
+    const reversed = walk(a, b, ['credit', 'market', 'maturity', 'coupon'])
+    const sum = (steps: { change: number }[]) => steps.reduce((t, s) => t + s.change, 0)
+    expect(sum(forward)).toBeCloseTo(priceOf(a) - priceOf(b), 8)
+    expect(sum(reversed)).toBeCloseTo(priceOf(a) - priceOf(b), 8)
+    expect(forward[0].change).not.toBeCloseTo(reversed[3].change, 2)
+  })
+
+  it('moves rates for the whole market', () => {
+    expect(priceOf(shifted(PLAIN, 1))).toBeLessThan(100)
+    expect(priceOf(shifted(PLAIN, -1))).toBeGreaterThan(100)
   })
 })

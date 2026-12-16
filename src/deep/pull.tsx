@@ -1,3 +1,4 @@
+import { fromTerms } from '../bond/maker.ts'
 import { price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd, usdShort } from '../format.ts'
@@ -57,7 +58,7 @@ function YearReadout({ terms, passed }: { terms: Terms; passed: number }) {
 }
 
 /** Pick a bond and run the clock. */
-function PullLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
+function PullLab({ terms, set, aux, setAux, openQuiz, openMaker }: Ctx) {
   const passed = Math.min(aux, terms.years)
   const now = priceAfter(terms, passed)
   const bonds: PullBond[] = [
@@ -97,6 +98,9 @@ function PullLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
         <div className="play-actions">
           <button type="button" className="pill-fill" onClick={() => openQuiz('pull')}>
             Test yourself on this
+          </button>
+          <button type="button" onClick={() => openMaker(fromTerms({ ...terms, years: Math.max(1, Math.round(terms.years - passed)) }))}>
+            Open in the bond maker
           </button>
         </div>
       </div>

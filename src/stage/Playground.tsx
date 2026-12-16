@@ -16,10 +16,12 @@ export function Playground({
   terms,
   set,
   openQuiz,
+  openMaker,
 }: {
   terms: Terms
   set: (patch: Partial<Terms>) => void
   openQuiz: () => void
+  openMaker: () => void
 }) {
   const [start, setStart] = useState(terms)
   const value = price(terms)
@@ -68,6 +70,9 @@ export function Playground({
           </button>
           <button type="button" onClick={() => set(start)} disabled={!moved}>
             Reset
+          </button>
+          <button type="button" onClick={openMaker}>
+            Open in the bond maker
           </button>
         </div>
         <button type="button" className="pill-fill" onClick={openQuiz}>

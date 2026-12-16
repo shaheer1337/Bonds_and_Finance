@@ -55,7 +55,7 @@ function Borrowers({ split }: { split: boolean }) {
 }
 
 /** Set the risk and the recovery; see the price, the yield and the spread. */
-function CreditLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
+function CreditLab({ terms, set, aux, setAux, openQuiz, openMaker }: Ctx) {
   const [recovery, setRecovery] = useState(RECOVERY)
   const now = credit(aux, recovery, terms.yieldPct)
   return (
@@ -98,6 +98,9 @@ function CreditLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
         <div className="play-actions">
           <button type="button" className="pill-fill" onClick={() => openQuiz('credit')}>
             Test yourself on this
+          </button>
+          <button type="button" onClick={() => openMaker({ couponPct: 0, years: 1, safePct: terms.yieldPct, defaultPct: aux, recovery })}>
+            Open in the bond maker
           </button>
         </div>
       </div>

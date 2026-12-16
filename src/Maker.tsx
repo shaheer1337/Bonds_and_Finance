@@ -1,69 +1,84 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSmooth } from './anim.ts'
-import { durationOf, modifiedOf, PLAIN, priceOf, spreadOf, walk, yieldOf } from './bond/maker.ts'
+import { DEFAULT_ORDER, durationOf, modifiedOf, PLAIN, priceOf, shifted, spreadOf, walk, yieldOf } from './bond/maker.ts'
 import type { Design, Step, StepId } from './bond/maker.ts'
 import { usd } from './format.ts'
 import { C, M, P, Y } from './stage/Formula.tsx'
 import { CouponSlider, MaturitySlider, Slider } from './stage/Slider.tsx'
 
+/** "1 year", "20 years". */
+const yrs = (count: number) => `${count} year${count === 1 ? '' : 's'}`
 const pct = (value: number, digits = 2) => `${value.toFixed(digits)}%`
+const signedPct = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}%`
 const NAMES: Record<StepId, string> = { coupon: 'Coupon', maturity: 'Maturity', market: 'Market yield', credit: 'Credit risk' }
 const TONES: Record<StepId, string> = { coupon: 'coupon', maturity: 'maturity', market: 'yield', credit: 'risk' }
 
-/** One sentence per step: what changed from the plain bond, and why it moved the price. */
-function reason(step: Step, design: Design): ReactNode {
+/** A second bond to try: a riskier, longer, low-coupon bond, so a comparison shows something straight away. */
+const SECOND: Design = { couponPct: 3, years: 20, safePct: 5, defaultPct: 2, recovery: 40 }
+
+/**
+ * One sentence per step: what changed, from what to what, and why that moved
+ * the price. It reads the bond as it stood just before the step, since that
+ * is what the change acted on.
+ */
+function reason(step: Step, baseName: string): ReactNode {
+  const { start, end } = step
   const up = step.change > 0.005
   const down = step.change < -0.005
   const amount = <strong>{usd(Math.abs(step.change), 2)}</strong>
+  const same = !up && !down
   switch (step.id) {
     case 'coupon':
-      if (!up && !down) return <>Same <C>$5</C> coupon as the plain bond, so no change.</>
+      if (start.couponPct === end.couponPct) return <>Same coupon as {baseName}, so no change.</>
       return (
         <>
-          It pays <C>${design.couponPct.toFixed(1)}</C> a year instead of <C>$5</C>. {up ? 'More' : 'Less'} cash every year,
-          against the same 5% yield, so it is worth {amount} {up ? 'more' : 'less'}.
+          It pays <C>${end.couponPct.toFixed(2)}</C> a year instead of <C>${start.couponPct.toFixed(2)}</C>.{' '}
+          {up ? 'More' : 'Less'} cash every year, discounted the same way, so it is worth {amount} {up ? 'more' : 'less'}.
         </>
       )
     case 'maturity': {
-      if (!up && !down) {
-        return design.years === PLAIN.years ? (
-          <>Same 10 years as the plain bond, so no change.</>
-        ) : (
+      if (start.years === end.years) return <>Same {yrs(end.years)} as {baseName}, so no change.</>
+      const longer = end.years > start.years
+      if (same) {
+        return (
           <>
-            {design.years} years instead of 10, but the coupon equals the yield, so the bond is worth <P>$100</P> at any{' '}
-            <M>maturity</M>.
+            {yrs(end.years)} instead of {start.years}, but at this point the coupon matches the yield, so the bond is worth{' '}
+            <P>$100</P> at any <M>maturity</M>.
           </>
         )
       }
-      const longer = design.years > PLAIN.years
-      const rich = design.couponPct > PLAIN.safePct
+      const rich = start.couponPct > yieldOf(start)
       return (
         <>
-          {design.years} years instead of 10: {longer ? 'more' : 'fewer'} years of a coupon that is{' '}
-          {rich ? 'above' : 'below'} the 5% yield. {rich ? 'A good deal' : 'A poor deal'} that lasts{' '}
+          {yrs(end.years)} instead of {start.years}: {longer ? 'more' : 'fewer'} years of a coupon that is{' '}
+          {rich ? 'above' : 'below'} the {pct(yieldOf(start), 2)} yield. {rich ? 'A good deal' : 'A poor deal'} that lasts{' '}
           {longer ? 'longer' : 'less long'} is worth {amount} {up ? 'more' : 'less'}.
         </>
       )
     }
     case 'market':
-      if (!up && !down) return <>The market <Y /> is the same 5%, so no change.</>
+      if (start.safePct === end.safePct) return <>The safe market <Y /> is the same, so no change.</>
       return (
         <>
-          Safe bonds now yield <Y>{pct(design.safePct, 1)}</Y> instead of 5%. Every payment is discounted {down ? 'harder' : 'more gently'}
-          , so the price {down ? 'falls' : 'rises'} {amount}. Its duration of {durationOf({ ...design, defaultPct: 0 }).toFixed(1)}{' '}
-          years sets how hard that hits.
+          Safe bonds yield <Y>{pct(end.safePct, 1)}</Y> instead of <Y>{pct(start.safePct, 1)}</Y>. Every payment is discounted{' '}
+          {down ? 'harder' : 'more gently'}, so the price {down ? 'falls' : 'rises'} {amount}. With a duration of{' '}
+          {durationOf(start).toFixed(1)} years at this point, that is how hard it hits.
         </>
       )
-    case 'credit':
-      if (design.defaultPct <= 0) return <>No chance of default, like the plain bond, so no change.</>
+    case 'credit': {
+      if (start.defaultPct === end.defaultPct && start.recovery === end.recovery) return <>Same credit risk as {baseName}, so no change.</>
+      if (end.defaultPct <= 0) {
+        return <>No chance of default, so no spread is needed: the price {up ? 'rises' : 'changes'} {amount}.</>
+      }
       return (
         <>
-          A {pct(design.defaultPct, 1)} chance a year of default, getting back ${design.recovery.toFixed(0)} per $100. Investors want{' '}
-          <strong className="tone-risk">{pct(spreadOf(design))}</strong> extra a year for that risk, the spread, so the price
-          drops {amount}.
+          A {pct(end.defaultPct, 1)} chance a year of default, getting back ${end.recovery.toFixed(0)} per $100. Investors want{' '}
+          <strong className="tone-risk">{pct(spreadOf(end))}</strong> extra a year for that, the spread
+          {start.defaultPct > 0 ? <> (it was {pct(spreadOf(start))})</> : null}, so the price {down ? 'drops' : 'rises'} {amount}.
         </>
       )
+    }
   }
 }
 
@@ -74,17 +89,11 @@ const R = 30
 const T = 30
 const B = 50
 
-/** A waterfall: the plain bond's $100, each change in turn, then the designed bond's price. */
-function Waterfall({ design }: { design: Design }) {
-  const steps = walk(design)
-  const final = priceOf(design)
-  const eased = useSmooth({
-    s0: steps[0].after,
-    s1: steps[1].after,
-    s2: steps[2].after,
-    s3: steps[3].after,
-  })
-  const levels = [100, eased.s0, eased.s1, eased.s2, eased.s3]
+/** A waterfall: the starting bond's price, each change in the chosen order, then the designed bond's price. */
+function Waterfall({ steps, baseName, name }: { steps: Step[]; baseName: string; name: string }) {
+  const start = steps[0].before
+  const eased = useSmooth({ start, s0: steps[0].after, s1: steps[1].after, s2: steps[2].after, s3: steps[3].after })
+  const levels = [eased.start, eased.s0, eased.s1, eased.s2, eased.s3]
   const lo0 = Math.min(...levels, 100)
   const hi0 = Math.max(...levels, 100)
   const span = Math.max(10, hi0 - lo0)
@@ -97,16 +106,16 @@ function Waterfall({ design }: { design: Design }) {
   const barW = slot * 0.62
   const x = (i: number) => L + slot * (i + 0.5) - barW / 2
   const columns = [
-    { name: 'Plain bond', from: lo, to: 100, kind: 'total' },
-    ...steps.map((step, i) => ({ name: NAMES[step.id], from: levels[i], to: levels[i + 1], kind: TONES[step.id] })),
-    { name: 'Your bond', from: lo, to: eased.s3, kind: 'total' },
+    { key: 'base', name: baseName, from: lo, to: eased.start, kind: 'total' },
+    ...steps.map((step, i) => ({ key: step.id, name: NAMES[step.id], from: levels[i], to: levels[i + 1], kind: TONES[step.id] })),
+    { key: 'yours', name, from: lo, to: eased.s3, kind: 'total' },
   ]
   return (
     <svg
       className="chart waterfall"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`From the plain bond's $100 to your bond's ${usd(final, 2)}: ${steps
+      aria-label={`From the ${baseName}'s ${usd(start, 2)} to ${name}'s ${usd(steps[3].after, 2)}: ${steps
         .map((step) => `${NAMES[step.id]} ${step.change >= 0 ? '+' : '−'}${usd(Math.abs(step.change), 2)}`)
         .join(', ')}.`}
     >
@@ -120,7 +129,7 @@ function Waterfall({ design }: { design: Design }) {
         const change = col.to - col.from
         const label = col.kind === 'total' ? usd(col.to, 2) : `${change >= 0 ? '+' : '−'}${usd(Math.abs(change), 2)}`
         return (
-          <g key={col.name} className={`fall-col ${col.kind}${col.kind !== 'total' && change < 0 ? ' down' : ''}`}>
+          <g key={col.key} className={`fall-col ${col.kind}${col.kind !== 'total' && change < 0 ? ' down' : ''}`}>
             <rect x={x(i)} y={top} width={barW} height={height} rx={4} />
             {i < columns.length - 1 ? (
               <line className="fall-link" x1={x(i) + barW} x2={x(i + 1)} y1={yOf(col.to)} y2={yOf(col.to)} />
@@ -138,81 +147,244 @@ function Waterfall({ design }: { design: Design }) {
   )
 }
 
-/** Plain bond and yours, side by side. */
-function Compare({ design }: { design: Design }) {
-  const rows: [string, string, string][] = [
-    ['Coupon', pct(PLAIN.couponPct, 1), pct(design.couponPct, 1)],
-    ['Maturity', `${PLAIN.years} years`, `${design.years} years`],
-    ['Safe yield', pct(PLAIN.safePct, 1), pct(design.safePct, 1)],
-    ['Spread for risk', '—', design.defaultPct > 0 ? pct(spreadOf(design)) : '—'],
-    ['Yield it is priced at', pct(yieldOf(PLAIN)), pct(yieldOf(design))],
-    ['Duration', `${durationOf(PLAIN).toFixed(2)} years`, `${durationOf(design).toFixed(2)} years`],
-    ['Price if rates rise 1%', `about −${modifiedOf(PLAIN).toFixed(1)}%`, `about −${modifiedOf(design).toFixed(1)}%`],
-    ['Price', usd(priceOf(PLAIN), 2), usd(priceOf(design), 2)],
+/** A bond's name at the start of a sentence: "Bond A" stays as it is, "Plain bond" becomes "The plain bond". */
+const called = (name: string) => (name.startsWith('Bond ') ? name : `The ${name.toLowerCase()}`)
+
+/** What a market-wide rate move does to both bonds, and why one moves more. */
+function RateMove({ a, b, nameA, nameB, shift }: { a: Design; b: Design; nameA: string; nameB: string; shift: number }) {
+  const rows = [
+    { name: nameA, bond: a },
+    { name: nameB, bond: b },
+  ].map((row) => {
+    const now = priceOf(row.bond)
+    const after = priceOf(shifted(row.bond, shift))
+    return { ...row, now, after, change: ((after - now) / now) * 100 }
+  })
+  const [first, second] = rows
+  const more = Math.abs(first.change) >= Math.abs(second.change) ? first : second
+  const less = more === first ? second : first
+  const biggest = Math.max(...rows.map((row) => Math.abs(row.change)), 0.01)
+  return (
+    <div className="rate-move" role="status">
+      <div className="rate-rows">
+        {rows.map((row) => (
+          <div key={row.name} className="rate-row">
+            <span className="rate-name">{row.name}</span>
+            <span className="num-cell">
+              {usd(row.now, 2)} → {usd(row.after, 2)}
+            </span>
+            <span className="rate-bar">
+              <span
+                className={row.change < 0 ? 'down' : 'up'}
+                style={{ width: `${(Math.abs(row.change) / biggest) * 100}%` }}
+              />
+            </span>
+            <span className={`num-cell ${row.change < 0 ? 'tone-risk' : 'tone-coupon'}`}>{signedPct(row.change)}</span>
+          </div>
+        ))}
+      </div>
+      {Math.abs(durationOf(more.bond) - durationOf(less.bond)) < 0.3 ? (
+        <p className="rate-why">
+          Rates {shift > 0 ? 'rise' : 'fall'} {Math.abs(shift)}% everywhere. Both durations are about{' '}
+          {durationOf(more.bond).toFixed(1)} years, so both prices move by almost the same share: {signedPct(more.change)}{' '}
+          and {signedPct(less.change)}.
+        </p>
+      ) : (
+        <p className="rate-why">
+          Rates {shift > 0 ? 'rise' : 'fall'} {Math.abs(shift)}% everywhere. {called(more.name)} moves more:{' '}
+          {signedPct(more.change)} against {signedPct(less.change)}, because its duration is{' '}
+          {durationOf(more.bond).toFixed(1)} years against {durationOf(less.bond).toFixed(1)}. Its money arrives later on
+          average, so each extra 1% of discounting hits it more times.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The two bonds side by side. */
+function Compare({ a, b, nameA, nameB }: { a: Design; b: Design; nameA: string; nameB: string }) {
+  const rows: [string, (d: Design) => string][] = [
+    ['Coupon', (d) => pct(d.couponPct, 1)],
+    ['Maturity', (d) => yrs(d.years)],
+    ['Safe yield', (d) => pct(d.safePct, 1)],
+    ['Spread for risk', (d) => (d.defaultPct > 0 ? pct(spreadOf(d)) : '—')],
+    ['Yield it is priced at', (d) => pct(yieldOf(d))],
+    ['Duration', (d) => `${durationOf(d).toFixed(2)} years`],
+    ['Price if rates rise 1%', (d) => `about −${modifiedOf(d).toFixed(1)}%`],
+    ['Price', (d) => usd(priceOf(d), 2)],
   ]
   return (
-    <div className="compare-table" role="table" aria-label="The plain bond and your bond">
+    <div className="compare-table" role="table" aria-label={`The ${nameB} and ${nameA}`}>
       <span className="compare-head" role="columnheader" />
       <span className="compare-head" role="columnheader">
-        Plain bond
+        {nameB}
       </span>
       <span className="compare-head" role="columnheader">
-        Your bond
+        {nameA}
       </span>
-      {rows.map(([name, plain, yours]) => (
-        <span key={name} className="compare-line" role="row">
-          <span className="muted">{name}</span>
-          <span className="num-cell">{plain}</span>
-          <span className={`num-cell${plain !== yours ? ' changed' : ''}`}>{yours}</span>
+      {rows.map(([label, show]) => (
+        <span key={label} className="compare-line" role="row">
+          <span className="muted">{label}</span>
+          <span className="num-cell">{show(b)}</span>
+          <span className={`num-cell${show(a) !== show(b) ? ' changed' : ''}`}>{show(a)}</span>
         </span>
       ))}
     </div>
   )
 }
 
+/** The five dials of a bond. */
+function Dials({ design, set }: { design: Design; set: (patch: Partial<Design>) => void }) {
+  return (
+    <>
+      <CouponSlider value={design.couponPct} onChange={(couponPct) => set({ couponPct })} />
+      <MaturitySlider value={design.years} onChange={(years) => set({ years: Math.round(years) })} />
+      <Slider label="Safe market yield" min={0} max={12} step={0.1} value={design.safePct} digits={1} suffix="%" tone="yield" onChange={(safePct) => set({ safePct })} />
+      <Slider label="Default chance a year" min={0} max={20} step={0.5} value={design.defaultPct} digits={1} suffix="%" tone="risk" onChange={(defaultPct) => set({ defaultPct })} />
+      <Slider label="Recovery if it defaults" min={0} max={100} step={5} value={design.recovery} digits={0} prefix="$" suffix="" tone="risk" onChange={(recovery) => set({ recovery })} />
+    </>
+  )
+}
+
+/** A row of rounded toggle buttons; the chosen one is filled. */
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  return (
+    <div className="choice" role="radiogroup" aria-label={label}>
+      <span className="choice-label">{label}</span>
+      {options.map(([key, text]) => (
+        <button key={String(key)} type="button" role="radio" aria-checked={value === key} className={value === key ? 'on' : ''} onClick={() => onChange(key)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /**
- * The bond maker: a sandbox. Start from the plain bond (10 years, 5% coupon,
- * 5% yield, no risk, $100), change anything, and see the price walk from
- * $100 to yours, each step with the reason it moved.
+ * The bond maker: a sandbox. Design a bond and compare it with the plain
+ * bond (10 years, 5% coupon, 5% yield, no risk, $100), or with a second bond
+ * you design. The price walks from one to the other in an order you choose,
+ * each step with its reason, and a market-wide rate move shows which bond is
+ * more sensitive and why. A dive's lab can open here with its bond loaded.
  */
-export function Maker() {
-  const [design, setDesign] = useState<Design>(PLAIN)
-  const set = (patch: Partial<Design>) => setDesign((current) => ({ ...current, ...patch }))
-  const steps = walk(design)
+export function Maker({ seed }: { seed?: Design | null }) {
+  const [mine, setMine] = useState<Design>(seed ?? PLAIN)
+  const [other, setOther] = useState<Design>(SECOND)
+  const [against, setAgainst] = useState<'plain' | 'other'>('plain')
+  const [editing, setEditing] = useState<'mine' | 'other'>('mine')
+  const [order, setOrder] = useState<StepId[]>(DEFAULT_ORDER)
+  const [shift, setShift] = useState(1)
+
+  const base = against === 'plain' ? PLAIN : other
+  const baseName = against === 'plain' ? 'Plain bond' : 'Bond B'
+  const name = against === 'plain' ? 'Your bond' : 'Bond A'
+  const steps = walk(mine, base, order)
+  const editingOther = against === 'other' && editing === 'other'
+  const design = editingOther ? other : mine
+  const set = (patch: Partial<Design>) => (editingOther ? setOther : setMine)((current) => ({ ...current, ...patch }))
+  const move = (index: number, by: number) =>
+    setOrder((current) => {
+      const next = [...current]
+      const [item] = next.splice(index, 1)
+      next.splice(index + by, 0, item)
+      return next
+    })
+
   return (
     <div className="maker">
       <p className="kicker">Prototype</p>
       <h1>Bond maker</h1>
       <p className="hub-blurb">
-        Start from the plain bond: 10 years, a <C>5%</C> coupon, a <Y>5%</Y> yield and no risk, so it costs <P>$100</P>. Change
-        anything, and see why your bond costs what it does.
+        Design a bond and see why it costs what it does. Compare it with the plain bond (10 years, a <C>5%</C> coupon, a{' '}
+        <Y>5%</Y> yield, no risk: <P>$100</P>), or with a second bond of your own.
       </p>
       <div className="maker-grid">
         <div className="maker-controls">
-          <CouponSlider value={design.couponPct} onChange={(couponPct) => set({ couponPct })} />
-          <MaturitySlider value={design.years} onChange={(years) => set({ years: Math.round(years) })} />
-          <Slider label="Safe market yield" min={0} max={12} step={0.1} value={design.safePct} digits={1} suffix="%" tone="yield" onChange={(safePct) => set({ safePct })} />
-          <Slider label="Default chance a year" min={0} max={20} step={0.5} value={design.defaultPct} digits={1} suffix="%" tone="risk" onChange={(defaultPct) => set({ defaultPct })} />
-          <Slider label="Recovery if it defaults" min={0} max={100} step={5} value={design.recovery} digits={0} prefix="$" suffix="" tone="risk" onChange={(recovery) => set({ recovery })} />
-          <button type="button" className="maker-reset" onClick={() => setDesign(PLAIN)} disabled={design === PLAIN}>
-            Back to the plain bond
-          </button>
+          <Choice
+            label="Compare with"
+            value={against}
+            options={[
+              ['plain', 'Plain bond'],
+              ['other', 'Bond B'],
+            ]}
+            onChange={(value) => {
+              setAgainst(value)
+              setEditing('mine')
+            }}
+          />
+          {against === 'other' ? (
+            <Choice
+              label="Editing"
+              value={editing}
+              options={[
+                ['mine', 'Bond A'],
+                ['other', 'Bond B'],
+              ]}
+              onChange={setEditing}
+            />
+          ) : null}
+          <Dials design={design} set={set} />
+          <div className="maker-buttons">
+            <button type="button" onClick={() => (editingOther ? setOther(SECOND) : setMine(PLAIN))}>
+              {editingOther ? 'Reset bond B' : 'Back to the plain bond'}
+            </button>
+            {against === 'other' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMine(other)
+                  setOther(mine)
+                }}
+              >
+                Swap A and B
+              </button>
+            ) : null}
+          </div>
         </div>
+
         <div className="maker-main">
-          <Waterfall design={design} />
+          <Waterfall steps={steps} baseName={baseName} name={name} />
           <ol className="maker-reasons">
-            {steps.map((step) => (
+            {steps.map((step, i) => (
               <li key={step.id} className={Math.abs(step.change) > 0.005 ? 'active' : 'idle'}>
+                <span className="maker-order">
+                  <button type="button" aria-label={`Explain ${NAMES[step.id]} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Explain ${NAMES[step.id]} later`}
+                    disabled={i === steps.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </button>
+                </span>
                 <span className={`maker-step tone-${TONES[step.id]}`}>{NAMES[step.id]}</span>
-                <span>{reason(step, design)}</span>
+                <span>{reason(step, against === 'plain' ? 'the plain bond' : 'Bond B')}</span>
               </li>
             ))}
           </ol>
           <p className="maker-note">
-            The steps always run in this order: coupon, maturity, market yield, credit risk. Each one is measured from where
-            the step before left the price.
+            Use the arrows to change the order. Each step is measured from where the one before left the price, so the order
+            changes how the gap is split between the steps, but never the total.
           </p>
-          <Compare design={design} />
+
+          <h2 className="maker-h2">If the market moves</h2>
+          <Choice
+            label="Rates everywhere"
+            value={shift}
+            options={[
+              [-1, '−1%'],
+              [1, '+1%'],
+              [2, '+2%'],
+            ]}
+            onChange={setShift}
+          />
+          <RateMove a={mine} b={base} nameA={name} nameB={baseName} shift={shift} />
+
+          <h2 className="maker-h2">Side by side</h2>
+          <Compare a={mine} b={base} nameA={name} nameB={baseName} />
         </div>
       </div>
     </div>

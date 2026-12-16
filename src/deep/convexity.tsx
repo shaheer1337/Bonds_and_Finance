@@ -1,3 +1,4 @@
+import { fromTerms } from '../bond/maker.ts'
 import { useEffect, useRef } from 'react'
 import { usePlayback } from '../anim.ts'
 import { convexity, duration, estimate, estimateWithBend, modifiedDuration, price } from '../bond/curve.ts'
@@ -112,7 +113,7 @@ function PushOut({ beat, terms, aux, visit, done, markDone }: Ctx) {
 
 const shiftSlider = ({ aux, setAux }: Ctx) => <ShiftSlider value={aux} onChange={setAux} />
 
-function ConvexityLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
+function ConvexityLab({ terms, set, aux, setAux, openQuiz, openMaker }: Ctx) {
   const shift = Math.max(-terms.yieldPct, Math.min(12 - terms.yieldPct, aux))
   return (
     <div className="playground">
@@ -140,6 +141,9 @@ function ConvexityLab({ terms, set, aux, setAux, openQuiz }: Ctx) {
         <div className="play-actions">
           <button type="button" className="pill-fill" onClick={() => openQuiz('convexity')}>
             Test yourself on this
+          </button>
+          <button type="button" onClick={() => openMaker(fromTerms(terms))}>
+            Open in the bond maker
           </button>
         </div>
       </div>

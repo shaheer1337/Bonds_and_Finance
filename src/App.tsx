@@ -13,6 +13,7 @@ const loadFinished = () => {
 }
 import { Hub } from './Hub.tsx'
 import { Maker } from './Maker.tsx'
+import type { Design } from './bond/maker.ts'
 import { QUESTIONS } from './quiz/questions.tsx'
 import { Quiz } from './quiz/Quiz.tsx'
 import { Smoothed } from './stage/Smoothed.tsx'
@@ -53,7 +54,7 @@ function arrive(terms: Terms, scene: Scene, step: number): Terms {
 /** Chapters with a deep dive, built or planned, open a chapter page; others jump straight in. */
 const hasPage = (chapter: ChapterId) => deckFor(chapter) != null || PLANNED.some((item) => item.chapter === chapter)
 
-type View = { kind: 'deck' } | { kind: 'hub'; chapter: ChapterId } | { kind: 'quiz'; deck: string | null } | { kind: 'maker' }
+type View = { kind: 'deck' } | { kind: 'hub'; chapter: ChapterId } | { kind: 'quiz'; deck: string | null } | { kind: 'maker'; seed: Design | null; from: View | null }
 
 export default function App() {
   const [deck, setDeck] = useState(MAIN)
@@ -151,7 +152,13 @@ export default function App() {
   const setAux = useCallback((value: number) => setAuxState(Math.round(value * 100) / 100), [])
   const openQuiz = useCallback((quizDeck?: string) => setView({ kind: 'quiz', deck: quizDeck ?? null }), [])
   const markDone = useCallback(() => setDoneVisit(visit), [visit])
-  const ctx: Ctx = { beat, terms, set, visit, openQuiz, shown: !veiled, done: doneVisit === visit, markDone, aux, setAux }
+  // Opening the bond maker from a lab remembers the lab, so "Back" returns to it.
+  const [makerRun, setMakerRun] = useState(0)
+  const openMaker = useCallback((seed: Design | null) => {
+    setMakerRun((count) => count + 1)
+    setView((current) => ({ kind: 'maker', seed, from: current.kind === 'maker' ? current.from : current }))
+  }, [])
+  const ctx: Ctx = { beat, terms, set, visit, openQuiz, shown: !veiled, done: doneVisit === visit, markDone, aux, setAux, openMaker }
   // Eased like the corner, so its numbers glide and settle instead of jumping with each slider tick.
   const formula = scene.formula?.(ctx) != null ? <Smoothed terms={terms}>{(eased) => scene.formula?.({ ...ctx, terms: eased })}</Smoothed> : null
   const controls = scene.controls?.(ctx)
@@ -199,15 +206,15 @@ export default function App() {
           type="button"
           className="nav-maker"
           aria-current={view.kind === 'maker' ? 'true' : undefined}
-          onClick={() => setView(view.kind === 'maker' ? { kind: 'deck' } : { kind: 'maker' })}
+          onClick={() => (view.kind === 'maker' ? setView(view.from ?? { kind: 'deck' }) : openMaker(null))}
         >
-          {view.kind === 'maker' ? 'Back to the slides' : 'Bond maker'}
+          {view.kind === 'maker' ? (view.from?.kind === 'hub' ? 'Back to the chapter' : 'Back to the slides') : 'Bond maker'}
         </button>
       </header>
 
       {view.kind === 'maker' ? (
         <main className="scroll">
-          <Maker />
+          <Maker key={makerRun} seed={view.seed} />
         </main>
       ) : view.kind === 'quiz' ? (
         <main className="scroll">

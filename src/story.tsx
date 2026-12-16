@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { FACE, price } from './bond/curve.ts'
+import { fromTerms } from './bond/maker.ts'
+import type { Design } from './bond/maker.ts'
 import type { Terms } from './bond/curve.ts'
 import { factor, usd, usdShort } from './format.ts'
 import { CurveChart } from './stage/CurveChart.tsx'
@@ -28,6 +30,8 @@ export type Ctx = {
   setAux: (value: number) => void
   /** Opens the quiz: every walkthrough question, or one deep dive's. */
   openQuiz: (deck?: string) => void
+  /** Opens the bond maker with this bond loaded. */
+  openMaker: (design: Design) => void
 }
 
 export const CHAPTERS = [
@@ -637,6 +641,8 @@ export const SCENES: Scene[] = [
         </>
       ),
     ],
-    visual: ({ terms, set, openQuiz }) => <Playground terms={terms} set={set} openQuiz={() => openQuiz()} />,
+    visual: ({ terms, set, openQuiz, openMaker }) => (
+      <Playground terms={terms} set={set} openQuiz={() => openQuiz()} openMaker={() => openMaker(fromTerms(terms))} />
+    ),
   },
 ]
