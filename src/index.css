@@ -733,3 +733,5 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
   .maker-grid { grid-template-columns: 1fr; }
   .maker-controls { position: static; }
 }
+/* A live price in a formula keeps room for $100.00, so crossing $100 does not shift the formula. */
+.fixed-price { display: inline-block; min-width: 7ch; text-align: right; }

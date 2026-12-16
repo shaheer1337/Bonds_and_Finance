@@ -30,7 +30,9 @@ export function Pow({ base, exp }: { base: ReactNode; exp: ReactNode }) {
 export const Op = ({ children }: { children: ReactNode }) => <span className="op">{children}</span>
 
 /** Colored words, so a concept keeps the same color everywhere it appears. */
-export const P = ({ children = 'Price' }: { children?: ReactNode }) => <span className="tone-price">{children}</span>
+export const P = ({ children = 'Price', className }: { children?: ReactNode; className?: string }) => (
+  <span className={className ? `tone-price ${className}` : 'tone-price'}>{children}</span>
+)
 export const Y = ({ children = 'yield' }: { children?: ReactNode }) => <span className="tone-yield">{children}</span>
 export const M = ({ children = 'years' }: { children?: ReactNode }) => <span className="tone-maturity">{children}</span>
 export const C = ({ children = 'coupon' }: { children?: ReactNode }) => <span className="tone-coupon">{children}</span>

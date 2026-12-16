@@ -152,7 +152,8 @@ export default function App() {
   const openQuiz = useCallback((quizDeck?: string) => setView({ kind: 'quiz', deck: quizDeck ?? null }), [])
   const markDone = useCallback(() => setDoneVisit(visit), [visit])
   const ctx: Ctx = { beat, terms, set, visit, openQuiz, shown: !veiled, done: doneVisit === visit, markDone, aux, setAux }
-  const formula = scene.formula?.(ctx)
+  // Eased like the corner, so its numbers glide and settle instead of jumping with each slider tick.
+  const formula = scene.formula?.(ctx) != null ? <Smoothed terms={terms}>{(eased) => scene.formula?.({ ...ctx, terms: eased })}</Smoothed> : null
   const controls = scene.controls?.(ctx)
   // Mounted fresh when it appears, so its numbers start where the chart is.
   const corner = scene.corner?.(ctx) != null ? <Smoothed terms={terms}>{(eased) => scene.corner?.({ ...ctx, terms: eased })}</Smoothed> : null

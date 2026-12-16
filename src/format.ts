@@ -32,7 +32,10 @@ export function usd(value: number, digits = 2): string {
   return `$${money(value, digits)}`
 }
 
-/** A dollar amount without trailing zeros, such as $3 or $3.5. */
+/**
+ * A coupon-sized dollar amount with two decimals, such as $3.00 or $3.50.
+ * Fixed decimals keep live text from changing width as a slider moves.
+ */
 export function usdShort(value: number): string {
-  return `$${Number(value.toFixed(2))}`
+  return usd(value, 2)
 }

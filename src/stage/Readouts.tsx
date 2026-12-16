@@ -2,7 +2,8 @@ import { price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
 
-const short = (value: number) => String(Number(value.toFixed(1)))
+/** Always one decimal, so readouts keep their width. */
+const short = (value: number) => value.toFixed(1)
 
 export type ParKind = 'par' | 'premium' | 'discount'
 

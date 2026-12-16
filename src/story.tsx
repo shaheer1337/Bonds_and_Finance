@@ -81,8 +81,10 @@ const FROM_YIELD = 5
 
 const p = (terms: Terms) => usd(price(terms), 2)
 const gap = (terms: Terms) => usd(FACE - price(terms), 2)
-const pct = (value: number) => `${Number(value.toFixed(1))}%`
-const dec = (yieldPct: number) => String(Number((yieldPct / 100).toFixed(3)))
+/** Always one decimal (5.0%, not 5%), so text does not change width as a slider passes a whole number. */
+const pct = (value: number) => `${value.toFixed(1)}%`
+/** The yield as a decimal, always three places (0.050, 0.110), so live formulas keep their width. */
+const dec = (yieldPct: number) => (yieldPct / 100).toFixed(3)
 const yearsText = (n: number) => `${n} ${n === 1 ? 'year' : 'years'}`
 
 const oneYearZero = () => ({ years: 1, couponPct: 0 })
@@ -107,7 +109,7 @@ function zeroPriceCorner({ terms }: Ctx) {
           <Op>=</Op>
           <Frac top={<F />} bottom={n === 1 ? <Y>{factor(terms.yieldPct)}</Y> : <Pow base={<Y>{factor(terms.yieldPct)}</Y>} exp={<M>{n}</M>} />} />
           <Op>=</Op>
-          <P>{p(terms)}</P>
+          <P className="fixed-price">{p(terms)}</P>
         </span>
       </EqLine>
     </>
@@ -233,13 +235,13 @@ export const SCENES: Scene[] = [
         </EqLine>
         <EqLine on={beat >= 1} dim={beat >= 2}>
           <span className="num">
-            <P>{p(terms)}</P>
+            <P className="fixed-price">{p(terms)}</P>
             <Op>×</Op>
             <span>
               (1 + <Y>{dec(terms.yieldPct)}</Y>)
             </span>
             <Op>=</Op>
-            <P>{p(terms)}</P>
+            <P className="fixed-price">{p(terms)}</P>
             <Op>×</Op>
             <Y>{factor(terms.yieldPct)}</Y>
             <Op>=</Op>
@@ -262,7 +264,7 @@ export const SCENES: Scene[] = [
               <Op>=</Op>
               <Frac top={<F />} bottom={<Y>{factor(terms.yieldPct)}</Y>} />
               <Op>=</Op>
-              <P>{p(terms)}</P>
+              <P className="fixed-price">{p(terms)}</P>
             </span>
           ) : null}
         </EqLine>
@@ -402,7 +404,7 @@ export const SCENES: Scene[] = [
             </span>
             <Op>=</Op>
             <span className="num">
-              <P>{p(terms)}</P>
+              <P className="fixed-price">{p(terms)}</P>
             </span>
           </EqLine>
         </>
@@ -546,7 +548,7 @@ export const SCENES: Scene[] = [
         />
         <Op>=</Op>
         <span className="num">
-          <P>{p(terms)}</P>
+          <P className="fixed-price">{p(terms)}</P>
         </span>
       </EqLine>
     ),
