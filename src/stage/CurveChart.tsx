@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { usePlayback, useSmooth } from '../anim.ts'
-import { FACE, YIELD_MAX, price, slope, solveYield } from '../bond/curve.ts'
+import { FACE, YIELD_MAX, convexity, price, slope, solveYield } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
 
@@ -69,7 +69,8 @@ export function CurveChart({
    * The straight line touching the curve at the dot: the duration estimate.
    * With `shift`, the estimate and the real price after that yield move are marked.
    */
-  tangent?: { shift?: number } | null
+  /** The straight-line rule touching the curve; `bend` also draws the rule with convexity added, as a curve. */
+  tangent?: { shift?: number; bend?: boolean } | null
   /** A price you pay, drawn as a flat line. With `cross`, the yield where the curve meets it is marked. */
   /** `hidden` keeps the line in place but invisible, so it fades in rather than sliding in. */
   target?: { price: number; cross?: boolean; hideValue?: boolean; hidden?: boolean } | null
@@ -140,6 +141,7 @@ export function CurveChart({
       cross: target?.cross && !target.hidden ? 1 : 0,
       tangent: tangent ? 1 : 0,
       shift: tangent?.shift ?? 0,
+      bend: tangent?.bend ? 1 : 0,
     },
     0.16,
     tracing ? ['yieldPct'] : [],
@@ -335,6 +337,12 @@ export function CurveChart({
             const moved = Math.abs(to - eased.yieldPct) > 0.02
             const real = price({ ...shape, yieldPct: to })
             const guess = along(to)
+            // The rule with the bend: P × (1 − D·dy + ½·C·dy²), written through the slope so it matches the line at the dot.
+            const cx = convexity({ ...shape, yieldPct: eased.yieldPct })
+            const bent = (y: number) => along(y) + 0.5 * cx * dotPrice * ((y - eased.yieldPct) / 100) ** 2
+            const bentPath = Array.from({ length: 41 }, (_, k) => a + ((b - a) * k) / 40)
+              .map((y, k) => `${k === 0 ? 'M' : 'L'} ${xOf(y).toFixed(1)} ${yOf(bent(y)).toFixed(1)}`)
+              .join(' ')
             const right = to < YIELD_MAX - 3
             const anchor = right ? 'start' : 'end'
             const dx = right ? 14 : -14
@@ -352,7 +360,16 @@ export function CurveChart({
               <g opacity={eased.tangent}>
                 <g clipPath={`url(#${clip})`}>
                   <line className="tangent-line" x1={xOf(a)} x2={xOf(b)} y1={yOf(along(a))} y2={yOf(along(b))} />
+                  {eased.bend > 0.01 ? <path className="bend-line" d={bentPath} opacity={eased.bend} /> : null}
                 </g>
+                {moved && eased.bend > 0.01 ? (
+                  <g opacity={eased.bend}>
+                    <circle className="bend-ring" cx={xOf(to)} cy={yOf(bent(to))} r={5} />
+                    <text className="bend-tag" x={xOf(to) - dx * 1.4} y={yOf(bent(to)) + 4} textAnchor={right ? 'end' : 'start'}>
+                      with bend {usd(bent(to), 2)}
+                    </text>
+                  </g>
+                ) : null}
                 {moved ? (
                   <g className="shift">
                     <line className="shift-drop" x1={xOf(to)} x2={xOf(to)} y1={T} y2={T + plotH} />

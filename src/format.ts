@@ -17,10 +17,14 @@ export function money(value: number, digits = 2): string {
   return formatter(digits, false).format(value)
 }
 
-/** The yearly growth factor 1 + yield, such as 1.05, without trailing zeros. */
+/**
+ * The yearly growth factor 1 + yield, always with three decimals, such as
+ * 1.050 or 1.125 (four when the yield needs it). A fixed width keeps live
+ * calculations from jumping sideways as the yield is dragged.
+ */
 export function factor(yieldPct: number): string {
   const text = (1 + yieldPct / 100).toFixed(4)
-  return text.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+  return text.endsWith('0') ? text.slice(0, -1) : text
 }
 
 /** A dollar amount, such as $95.24. */

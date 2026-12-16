@@ -44,7 +44,13 @@ const DRAG_TAU = 0.09
  * already animated elsewhere (such as a sweep); when they leave `exact`, they
  * glide on from where they are.
  */
-export function useSmooth<T extends Record<string, number>>(target: T, tau = 0.16, exact: (keyof T & string)[] = []): T {
+export function useSmooth<T extends Record<string, number>>(
+  target: T,
+  tau = 0.16,
+  exact: (keyof T & string)[] = [],
+  /** Follow a drag closely (charts). Off for numbers that should glide and settle at their own pace. */
+  stiffen = true,
+): T {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const current = useRef<T>({ ...target })
   const speed = useRef<Record<string, number>>({})
@@ -54,6 +60,8 @@ export function useSmooth<T extends Record<string, number>>(target: T, tau = 0.1
   const frame = useRef(0)
   const running = useRef(false)
   const changedAt = useRef(-Infinity)
+  const stiff = useRef(stiffen)
+  stiff.current = stiffen
   goal.current = target
   pace.current = tau
   pinned.current = exact
@@ -83,7 +91,7 @@ export function useSmooth<T extends Record<string, number>>(target: T, tau = 0.1
     const step = (now: number) => {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
       last = now
-      const dragging = (now - changedAt.current) / 1000 < DRAG_WINDOW
+      const dragging = stiff.current && (now - changedAt.current) / 1000 < DRAG_WINDOW
       const omega = 1.1 / (dragging ? Math.min(pace.current, DRAG_TAU) : pace.current)
       const next = { ...current.current }
       let moving = false

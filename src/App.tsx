@@ -12,6 +12,7 @@ const loadFinished = () => {
   }
 }
 import { Hub } from './Hub.tsx'
+import { Maker } from './Maker.tsx'
 import { QUESTIONS } from './quiz/questions.tsx'
 import { Quiz } from './quiz/Quiz.tsx'
 import { Smoothed } from './stage/Smoothed.tsx'
@@ -52,7 +53,7 @@ function arrive(terms: Terms, scene: Scene, step: number): Terms {
 /** Chapters with a deep dive, built or planned, open a chapter page; others jump straight in. */
 const hasPage = (chapter: ChapterId) => deckFor(chapter) != null || PLANNED.some((item) => item.chapter === chapter)
 
-type View = { kind: 'deck' } | { kind: 'hub'; chapter: ChapterId } | { kind: 'quiz'; deck: string | null }
+type View = { kind: 'deck' } | { kind: 'hub'; chapter: ChapterId } | { kind: 'quiz'; deck: string | null } | { kind: 'maker' }
 
 export default function App() {
   const [deck, setDeck] = useState(MAIN)
@@ -192,9 +193,22 @@ export default function App() {
             </button>
           </nav>
         ) : null}
+        {/* The sandbox is open from the start: it is for trying things, not a reward. */}
+        <button
+          type="button"
+          className="nav-maker"
+          aria-current={view.kind === 'maker' ? 'true' : undefined}
+          onClick={() => setView(view.kind === 'maker' ? { kind: 'deck' } : { kind: 'maker' })}
+        >
+          {view.kind === 'maker' ? 'Back to the slides' : 'Bond maker'}
+        </button>
       </header>
 
-      {view.kind === 'quiz' ? (
+      {view.kind === 'maker' ? (
+        <main className="scroll">
+          <Maker />
+        </main>
+      ) : view.kind === 'quiz' ? (
         <main className="scroll">
           <Quiz
             key={quizDeck ?? 'all'}
@@ -229,7 +243,8 @@ export default function App() {
                   {scene.beats.map((line, i) =>
                     !veiled && i <= beat && i >= beat - 1 ? (
                       <p key={i} className={i < beat ? 'cap past' : 'cap'}>
-                        {line(ctx)}
+                        {/* Numbers in the text glide and settle like the corner, rather than flicker. */}
+                        <Smoothed terms={terms}>{(eased) => line({ ...ctx, terms: eased })}</Smoothed>
                       </p>
                     ) : null,
                   )}

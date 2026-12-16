@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { usePlayback } from '../anim.ts'
 import { convexity, duration, estimate, estimateWithBend, modifiedDuration, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { usd } from '../format.ts'
@@ -8,7 +10,7 @@ import type { MissBond } from '../stage/MissBars.tsx'
 import { Seesaw } from '../stage/Seesaw.tsx'
 import { CouponSlider, MaturitySlider, ShiftSlider, YieldSlider } from '../stage/Slider.tsx'
 import type { Ctx, Deck, Scene } from '../story.tsx'
-import { MoveReadout, toDuration } from './duration.tsx'
+import { toDuration } from './duration.tsx'
 
 /** All the examples price at $100: the coupon equals the 5% yield. */
 const AT_PAR = (years: number): Terms => ({ yieldPct: 5, years, couponPct: 5 })
@@ -56,6 +58,56 @@ function BendReadout({ terms, shift }: { terms: Terms; shift: number }) {
       <span className="tone-price num-cell">{usd(real, 2)}</span>
     </div>
   )
+}
+
+/** The first three 1% rises from today's yield: the price after each, the dollars lost, and the share lost. */
+function steps(terms: Terms) {
+  return [0, 1, 2].map((k) => {
+    const before = price({ ...terms, yieldPct: terms.yieldPct + k })
+    const after = price({ ...terms, yieldPct: terms.yieldPct + k + 1 })
+    return { from: terms.yieldPct + k, before, after, fall: before - after, share: (before - after) / before }
+  })
+}
+const pctOf = (share: number) => `${Math.round(share * 100)}%`
+
+/** Each 1% rise in a row: the dollars it costs shrink, while the share stays about the same. */
+function StepTable({ terms }: { terms: Terms }) {
+  return (
+    <div className="moves estimate-table step-table" role="status">
+      <span className="estimate-head">Each 1% rise, {terms.years} years out</span>
+      {steps(terms).map((step) => (
+        <span key={step.from} className="step-row">
+          <span className="tone-yield">
+            {step.from.toFixed(0)}→{(step.from + 1).toFixed(0)}%
+          </span>
+          <span className="tone-price num-cell">−{usd(step.fall, 2)}</span>
+          <span className="muted num-cell">{pctOf(step.share)}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The single payment's curve. On the second beat the payment slides slowly
+ * from 1 year out to 30, so the curve visibly sags as it goes.
+ */
+function PushOut({ beat, terms, aux, visit, done, markDone }: Ctx) {
+  const run = beat === 1 && !done ? `push-${visit}` : null
+  const [progress] = usePlayback(run, 3.6, 0.3)
+  // Only count it finished after it has really run: on its first frame the playback still reports 1 from before.
+  const started = useRef(false)
+  useEffect(() => {
+    if (run == null) return
+    if (progress < 1) started.current = true
+    else if (started.current) {
+      started.current = false
+      markDone()
+    }
+  }, [run, progress, markDone])
+  const shown = started.current || progress < 1 ? progress : 0
+  const years = beat === 0 ? 1 : run != null ? 1 + 29 * shown : terms.years
+  return <CurveChart terms={{ ...terms, years }} tangent={{ shift: beat >= 1 ? aux : 0 }} />
 }
 
 const shiftSlider = ({ aux, setAux }: Ctx) => <ShiftSlider value={aux} onChange={setAux} />
@@ -129,30 +181,34 @@ const scenes: Scene[] = [
     beats: [
       () => (
         <>
-          Start with one payment: $100 in 1 year. Its <P>price</P> is $100 ÷ (1 + <Y />). Next to its rule, the curve is
-          nearly straight.
+          Start with one payment: $100 in 1 year. Its <P>price</P> is $100 ÷ (1 + <Y />). Next to the straight-line rule, the
+          curve is nearly straight.
         </>
       ),
       () => (
         <>
-          Push it out to 30 years: $100 ÷ (1 + <Y />)<sup>30</sup>. Now the curve sags well above the line.
+          Now slide that payment out to 30 years: $100 ÷ (1 + <Y />)<sup>30</sup>. Watch the curve sag away from the line.
         </>
       ),
-      () => (
+      ({ terms }) => {
+        const [a, b, c] = steps(terms)
+        return (
+          <>
+            Read the falls for each 1% rise: {usd(a.fall, 2)}, then {usd(b.fall, 2)}, then {usd(c.fall, 2)}. They keep
+            shrinking. A straight line falls by the same amount every step, so the curve pulls away above it. That is the bend.
+          </>
+        )
+      },
+      ({ terms }) => (
         <>
-          Each 1% rise takes about the same <em>share</em> of what is left, about a quarter here. As the <P>price</P> shrinks,
-          that share is fewer dollars, so each fall is smaller than the last. Those shrinking falls are the bend.
-        </>
-      ),
-      () => (
-        <>
-          The more years of dividing, the bigger the share each rise takes, and the faster the falls shrink. Try other{' '}
-          <M>maturities</M>.
+          Why do they shrink? Each 1% rise cuts the price by about the same <em>share</em>, {pctOf(steps(terms)[0].share)} here.
+          The same share of a smaller price is fewer dollars. With only 1 year to wait, the share is about 1%, so the falls
+          hardly shrink and the curve stays nearly straight. Try other <M>maturities</M>.
         </>
       ),
     ],
-    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={{ shift: beat >= 1 ? aux : 0 }} />,
-    corner: (ctx) => (ctx.beat >= 1 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
+    visual: (ctx) => <PushOut {...ctx} />,
+    corner: (ctx) => (ctx.beat >= 2 ? <StepTable terms={ctx.terms} /> : null),
     controls: (ctx) =>
       ctx.beat >= 3 ? (
         <>
@@ -211,7 +267,8 @@ const scenes: Scene[] = [
       ({ terms }) => (
         <>
           Add a bend to the rule: change ≈ −{modifiedDuration(terms).toFixed(2)} × move + ½ × {convexity(terms).toFixed(1)}{' '}
-          × move². The first part is the straight line; the second curves it up.
+          × move². The first part is the <span className="tone-purple">straight line</span>; the second curves it up into the{' '}
+          <span className="tone-maturity">dashed curve</span>, which hugs the real one.
         </>
       ),
       ({ terms, aux }) => (
@@ -221,7 +278,8 @@ const scenes: Scene[] = [
         </>
       ),
     ],
-    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={{ shift: beat >= 2 ? aux : 0 }} />,
+    // The bent rule is drawn as a dashed curve once it is introduced, next to the real curve and the straight line.
+    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={{ shift: beat >= 2 ? aux : 0, bend: beat >= 1 }} />,
     corner: (ctx) => (ctx.beat >= 2 ? <BendReadout terms={ctx.terms} shift={ctx.aux} /> : null),
     controls: (ctx) => (ctx.beat >= 2 ? shiftSlider(ctx) : null),
   },

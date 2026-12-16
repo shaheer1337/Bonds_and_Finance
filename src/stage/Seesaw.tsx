@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { useSmooth } from '../anim.ts'
 import { duration, payments, price } from '../bond/curve.ts'
@@ -16,8 +16,13 @@ const TALL = 140
  * The payments as weights on a beam, each as heavy as it is worth today; all
  * of them together are the price, shown in the corner. The pivot that
  * balances the beam sits at the bond's duration. With the pivot in the
- * middle, the beam tips toward the heavy end. With `onDuration`, the reader
- * can drag the pivot, and the scene works out the bond that balances there.
+ * middle, the beam tips toward the heavy end.
+ *
+ * Pivot modes: `free` lets the reader slide the pivot themselves and watch
+ * the beam tip, snapping level near the balance point; `locked` holds it at
+ * the balance point, and a tap only makes the beam wobble and settle back.
+ * With `onDuration` (in `balance` mode), dragging the pivot asks for a new
+ * duration, and the scene works out the bond that balances there.
  */
 export function Seesaw({
   terms,
@@ -25,13 +30,17 @@ export function Seesaw({
   onDuration,
 }: {
   terms: Terms
-  pivot: 'hidden' | 'middle' | 'balance'
+  pivot: 'hidden' | 'middle' | 'balance' | 'free' | 'locked'
   onDuration?: (years: number) => void
 }) {
   const balance = duration(terms)
   const svg = useRef<SVGSVGElement>(null)
   const [dragging, setDragging] = useState(false)
-  const draggable = onDuration != null && pivot === 'balance'
+  const [freeAt, setFreeAt] = useState(terms.years / 2)
+  const free = pivot === 'free'
+  const draggable = free || (onDuration != null && pivot === 'balance')
+  const level = free && Math.abs(freeAt - balance) < 0.06
+  const wobble = useWobble()
   const yearAt = (event: PointerEvent) => {
     const box = svg.current?.getBoundingClientRect()
     if (!box) return balance
@@ -42,7 +51,7 @@ export function Seesaw({
     yieldPct: terms.yieldPct,
     couponPct: terms.couponPct,
     years: terms.years,
-    pivot: pivot === 'middle' ? terms.years / 2 : balance,
+    pivot: pivot === 'middle' ? terms.years / 2 : free ? freeAt : balance,
     pivotOn: pivot === 'hidden' ? 0 : 1,
     balance,
   })
@@ -53,27 +62,45 @@ export function Seesaw({
   const width = Math.max(6, Math.min(34, (plotW / Math.max(1, terms.years)) * 0.55))
   const showValues = terms.years <= 12
   // Tip toward the heavy side while the pivot is off balance; level once it is under the balance point.
-  const tilt = eased.pivotOn * Math.max(-9, Math.min(9, ((eased.balance - eased.pivot) / Math.max(1, eased.years)) * 40))
+  const tilt =
+    eased.pivotOn * Math.max(-9, Math.min(9, ((eased.balance - eased.pivot) / Math.max(1, eased.years)) * 40)) + wobble.angle
   const px = xOf(eased.pivot)
+  function moveTo(year: number) {
+    if (free) setFreeAt(year)
+    else onDuration?.(year)
+  }
+  function release() {
+    setDragging(false)
+    // Close enough counts: the pivot clicks into the balance point.
+    if (free && Math.abs(freeAt - balance) < 0.35) setFreeAt(balance)
+  }
+  const label =
+    pivot === 'middle'
+      ? 'middle'
+      : free && !level
+        ? `pivot at ${eased.pivot.toFixed(2)} years`
+        : `${free ? 'level! ' : ''}duration ${eased.pivot.toFixed(2)} years`
   // The pivot's label slides with it but stays inside the chart.
   const lx = Math.max(90, Math.min(W - 90, px))
 
   return (
     <svg
       ref={svg}
-      className={`chart seesaw${draggable ? ' can-drag' : ''}${dragging ? ' dragging' : ''}`}
+      className={`chart seesaw${draggable ? ' can-drag' : ''}${dragging ? ' dragging' : ''}${pivot === 'locked' ? ' locked' : ''}`}
       onPointerDown={
         draggable
           ? (event) => {
               event.currentTarget.setPointerCapture(event.pointerId)
               setDragging(true)
-              onDuration(yearAt(event))
+              moveTo(yearAt(event))
             }
-          : undefined
+          : pivot === 'locked'
+            ? wobble.start
+            : undefined
       }
-      onPointerMove={draggable && dragging ? (event) => onDuration(yearAt(event)) : undefined}
-      onPointerUp={() => setDragging(false)}
-      onPointerCancel={() => setDragging(false)}
+      onPointerMove={draggable && dragging ? (event) => moveTo(yearAt(event)) : undefined}
+      onPointerUp={release}
+      onPointerCancel={release}
       viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={`Each payment drawn as a weight, as heavy as it is worth today. They balance at ${balance.toFixed(2)} years, the bond's duration.`}
@@ -103,11 +130,15 @@ export function Seesaw({
         <g opacity={eased.pivotOn}>
           <path className="pivot" d={`M ${px} ${BEAM + 3} L ${px - 18} ${BEAM + 36} L ${px + 18} ${BEAM + 36} Z`} />
           <text className="pivot-label" x={lx} y={BEAM + 56} textAnchor="middle">
-            {pivot === 'balance' ? `duration ${eased.pivot.toFixed(2)} years` : 'middle'}
+            {label}
           </text>
-          {draggable && !dragging ? (
+          {draggable && !dragging && !level ? (
             <text className="pivot-hint" x={lx} y={BEAM + 74} textAnchor="middle">
               ◂ drag ▸
+            </text>
+          ) : pivot === 'locked' ? (
+            <text className="pivot-hint" x={lx} y={BEAM + 74} textAnchor="middle">
+              locked in · tap to test it
             </text>
           ) : null}
         </g>
@@ -123,4 +154,26 @@ export function Seesaw({
         ))}
     </svg>
   )
+}
+
+/**
+ * A gentle wobble that dies away: a tap on a locked beam rocks it a few
+ * degrees and lets it settle back level, like a balanced scale nudged.
+ */
+function useWobble() {
+  const [angle, setAngle] = useState(0)
+  const [run, setRun] = useState(0)
+  useEffect(() => {
+    if (run === 0) return
+    let frame = 0
+    const start = performance.now()
+    const step = (now: number) => {
+      const t = (now - start) / 1000
+      setAngle(t > 3 ? 0 : 4 * Math.exp(-t / 0.8) * Math.sin(t * Math.PI * 1.6))
+      if (t <= 3) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [run])
+  return { angle, start: () => setRun((count) => count + 1) }
 }

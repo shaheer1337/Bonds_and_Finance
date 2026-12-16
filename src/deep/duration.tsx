@@ -1,6 +1,7 @@
 import { couponForDuration, duration, estimate, modifiedDuration, payments, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
 import { factor, usd } from '../format.ts'
+import { useSmooth } from '../anim.ts'
 import { CurveChart } from '../stage/CurveChart.tsx'
 import { C, F, M, P, Y } from '../stage/Formula.tsx'
 import { Seesaw } from '../stage/Seesaw.tsx'
@@ -31,6 +32,60 @@ export function MoveReadout({ terms, shift }: { terms: Terms; shift: number }) {
       <span className="muted">Actual minus rule</span>
       <span className="num-cell">{real - guess >= 0 ? '+' : '−'}{usd(Math.abs(real - guess), 2)}</span>
     </div>
+  )
+}
+
+/** First guess for a 1% rise: the price falls by the duration, in %. */
+const durationGuess = (terms: Terms) => price(terms) * (1 - duration(terms) / 100)
+/** How much one more year of discounting costs when the yield rises 1%: about 1% ÷ (1 + yield). */
+const perYear = (terms: Terms) => 1 / (1 + terms.yieldPct / 100)
+
+const GW = 760
+const GROW = 62
+/**
+ * The price after a 1% rise, three ways: the duration guess, the modified
+ * duration guess, and the real price. Bars start at $90 so the gaps show.
+ */
+function GuessBars({ terms, show }: { terms: Terms; show: number }) {
+  const rows = [
+    { name: 'Guess 1: duration', value: durationGuess(terms), tone: 'maturity' },
+    { name: 'Actual price', value: moved(terms, 1), tone: 'price' },
+    { name: 'Guess 2: modified', value: estimate(terms, 1), tone: 'purple' },
+  ]
+  const eased = useSmooth({ a: rows[0].value, b: rows[1].value, c: rows[2].value, third: show >= 3 ? 1 : 0 })
+  const values = [eased.a, eased.b, eased.c]
+  // Start the bars just below the lowest price, so the small gaps between them are easy to see.
+  const floor = Math.floor(Math.min(...rows.map((row) => row.value))) - 2
+  const top = price(terms)
+  const L = 270
+  const plotW = GW - L - 120
+  const xOf = (value: number) => L + ((value - floor) / (top - floor)) * plotW
+  const H = 3 * GROW + 70
+  return (
+    <svg className="chart guess-bars" viewBox={`0 0 ${GW} ${H}`} role="img" aria-label="The price after a 1% rise in yield: the duration guess, the actual price and the modified duration guess.">
+      <line className="guess-start" x1={xOf(top)} x2={xOf(top)} y1={20} y2={H - 30} />
+      <text className="guess-axis" x={xOf(top)} y={H - 10} textAnchor="middle">
+        {usd(top, 0)} today
+      </text>
+      <text className="guess-axis" x={L} y={H - 10} textAnchor="middle">
+        {usd(floor, 0)}
+      </text>
+      {rows.map((row, i) => {
+        const y = 24 + i * GROW
+        const on = i < 2 ? 1 : eased.third
+        return (
+          <g key={row.name} opacity={on} className={`guess-row tone-${row.tone}`}>
+            <text className="guess-name" x={L - 14} y={y + GROW / 2 - 2} textAnchor="end">
+              {row.name}
+            </text>
+            <rect x={L} y={y + 12} width={Math.max(2, xOf(values[i]) - L)} height={GROW - 28} rx={6} />
+            <text className="guess-value" x={xOf(values[i]) + 10} y={y + GROW / 2 + 4}>
+              {usd(values[i], 2)}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
   )
 }
 
@@ -131,12 +186,13 @@ const scenes: Scene[] = [
     enter: () => BOND,
     beats: [
       () => <>Treat each payment as a weight on a beam. Rest the beam on its middle, and it tips toward the heavy end.</>,
+      () => <>Your turn: drag the pivot until the beam sits level.</>,
       ({ terms }) => (
         <>
-          Slide the pivot until the beam balances: {yrs(duration(terms))}. That balance point is the bond's <M>duration</M>.
+          It balances at {yrs(duration(terms))}, and that point is now locked in. It is the bond's <M>duration</M>: the
+          average time you wait for your money, each payment weighted by what it is worth today.
         </>
       ),
-      () => <>It is the average time you wait for your money, each payment weighted by what it is worth today.</>,
       () => (
         <>
           A zero-coupon bond has all its weight at <M>maturity</M>, so its duration is its maturity. Bigger <C>coupons</C>{' '}
@@ -145,7 +201,11 @@ const scenes: Scene[] = [
       ),
     ],
     visual: ({ beat, terms, set }) => (
-      <Seesaw terms={terms} pivot={beat === 0 ? 'middle' : 'balance'} onDuration={beat >= 3 ? toDuration({ terms, set }) : undefined} />
+      <Seesaw
+        terms={terms}
+        pivot={beat === 0 ? 'middle' : beat === 1 ? 'free' : beat === 2 ? 'locked' : 'balance'}
+        onDuration={beat >= 3 ? toDuration({ terms, set }) : undefined}
+      />
     ),
     controls: ({ beat, terms, set }) =>
       beat >= 3 ? (
@@ -164,21 +224,29 @@ const scenes: Scene[] = [
     beats: [
       ({ terms }) => (
         <>
-          Rule of thumb: for each 1% move in <Y />, the <P>price</P> moves about <M>duration</M> % the other way. Here
-          that is about {duration(terms).toFixed(2)}% for a 1% rise.
+          Yields rise 1%, from 5% to 6%. First guess: the <P>price</P> falls by the <M>duration</M>, {duration(terms).toFixed(2)}%.
+          That gives <span className="tone-maturity">{usd(durationGuess(terms), 2)}</span>, but the real price is{' '}
+          <P>{usd(moved(terms, 1), 2)}</P>. Too big a fall. Why?
         </>
       ),
       ({ terms }) => (
         <>
-          To be exact, divide by 1 + <Y />: {duration(terms).toFixed(2)} ÷ {factor(terms.yieldPct)} ={' '}
-          {modifiedDuration(terms).toFixed(2)}. That is the <strong>modified duration</strong>. A 1% rise costs about{' '}
-          {modifiedDuration(terms).toFixed(2)}%.
+          A 1% rise does not take a full 1% off each year of waiting. Each year now divides by 1.06 instead of 1.05, which
+          takes off about 1% ÷ {factor(terms.yieldPct)} = {perYear(terms).toFixed(2)}%.
         </>
       ),
       ({ terms }) => (
         <>
-          Now draw the rule on the price–yield chart. It is a <span className="tone-purple">straight line</span> through
-          today's <P>price</P>, falling {modifiedDuration(terms).toFixed(2)}% of the price for each 1% of <Y />.
+          Your money waits {duration(terms).toFixed(2)} years on average, so the fall is about {duration(terms).toFixed(2)} ×{' '}
+          {perYear(terms).toFixed(2)}% = {modifiedDuration(terms).toFixed(2)}%. That number, <M>duration</M> ÷ (1 + <Y />), is
+          the <strong>modified duration</strong>. Second guess: <span className="tone-purple">{usd(estimate(terms, 1), 2)}</span>.
+        </>
+      ),
+      ({ terms }) => (
+        <>
+          That second guess is <strong>the rule</strong>: every 1% of <Y /> moves the <P>price</P> {modifiedDuration(terms).toFixed(2)}%
+          the other way. On the price–yield chart, it is a <span className="tone-purple">straight line</span> through today's
+          price.
         </>
       ),
       ({ terms, aux }) => (
@@ -189,10 +257,15 @@ const scenes: Scene[] = [
         </>
       ),
     ],
-    // One piece at a time: the curve alone, then the line fades in, then the move and its readout.
-    visual: ({ beat, terms, aux }) => <CurveChart terms={terms} tangent={beat >= 2 ? { shift: beat >= 3 ? aux : 0 } : null} />,
-    corner: (ctx) => (ctx.beat >= 3 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
-    controls: (ctx) => (ctx.beat >= 3 ? shiftSlider(ctx) : null),
+    // The guesses first, as bars; then the rule moves onto the chart as a line, then the move and its readout.
+    visual: ({ beat, terms, aux }) =>
+      beat < 3 ? (
+        <GuessBars terms={terms} show={beat >= 2 ? 3 : 2} />
+      ) : (
+        <CurveChart terms={terms} tangent={{ shift: beat >= 4 ? aux : 0 }} />
+      ),
+    corner: (ctx) => (ctx.beat >= 4 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
+    controls: (ctx) => (ctx.beat >= 4 ? shiftSlider(ctx) : null),
   },
   {
     id: 'bend',
