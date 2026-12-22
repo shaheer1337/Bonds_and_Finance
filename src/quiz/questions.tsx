@@ -655,6 +655,132 @@ export const QUESTIONS: Question[] = [
       </EqLine>
     ),
   },
+  // ── Deep dive: who gets paid first ────────────────────────
+  {
+    id: 'queue-share',
+    deck: 'seniority',
+    topic: 'Credit',
+    kind: 'fill',
+    prompt: 'A failed company has $60 million left. It owes a secured loan of $20 million, then senior bonds of $50 million. What do senior bonds recover per $100?',
+    prefix: '$',
+    answer: 80,
+    tolerance: 0.5,
+    answerText: '$80',
+    explain: <>The secured loan takes its $20 million first. That leaves $40 million for $50 million of senior bonds.</>,
+    math: (
+      <EqLine>
+        <span className="num">
+          (60 − 20) ÷ 50 = 0.80, so <P>$80</P> per $100
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'queue-spread',
+    deck: 'seniority',
+    topic: 'Credit',
+    kind: 'choice',
+    prompt: 'A company has senior and junior bonds. Why do the junior ones yield more?',
+    options: ['The junior bonds are more likely to default', 'They get less back if the company fails', 'They always last longer'],
+    answer: 1,
+    answerText: 'They get less back if the company fails',
+    explain: <>In this simple picture the company fails or it does not, so the chance is shared. The junior bonds stand further back, so they recover less, and ask for a wider spread.</>,
+  },
+  {
+    id: 'queue-ahead',
+    deck: 'seniority',
+    topic: 'Credit',
+    kind: 'choice',
+    prompt: 'You hold a senior bond. The company takes out a big new secured loan and spends the money, so there is no more to share out if it fails. What happens to your bond?',
+    options: ['Nothing, your bond did not change', 'It is worth less', 'It is worth more'],
+    answer: 1,
+    answerText: 'It is worth less',
+    explain: <>The new loan stands in front of you, so less reaches you after a failure. Your spread widens and the <P>price</P> falls. That is why many bonds limit how much secured debt a company may add.</>,
+  },
+  // ── Deep dive: the yield curve ────────────────────────────
+  {
+    id: 'curve-average',
+    deck: 'term',
+    topic: 'Yield',
+    kind: 'fill',
+    prompt: 'One-year bonds yield 2% today, and everyone expects 4% next year. With no premium for waiting, about what does a two-year bond yield?',
+    unit: '%',
+    answer: 3,
+    tolerance: 0.05,
+    answerText: 'about 3%',
+    explain: <>It must match lending for one year twice, so it is about the average of 2% and 4%.</>,
+    math: (
+      <EqLine>
+        <span className="num">
+          √(1.02 × 1.04) − 1 = <Y>3.00%</Y>
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'curve-inverted',
+    deck: 'term',
+    topic: 'Yield',
+    kind: 'choice',
+    prompt: 'Two-year bonds yield 5% and ten-year bonds yield 4%. What are investors most likely expecting?',
+    options: ['Yields to fall', 'Yields to rise', 'Yields to stay at 5%'],
+    answer: 0,
+    answerText: 'Yields to fall',
+    explain: <>A long yield is roughly the average of the short yields people expect. For it to be lower than today's, they must expect lower ones ahead. This is an inverted curve.</>,
+  },
+  {
+    id: 'curve-premium',
+    deck: 'term',
+    topic: 'Yield',
+    kind: 'choice',
+    prompt: 'Nobody expects yields to change, yet 30-year bonds still yield more than 2-year ones. Why?',
+    options: ['Governments are more likely to default within 2 years', 'Investors want extra for bigger price swings', 'Long bonds always pay bigger coupons'],
+    answer: 1,
+    answerText: 'Investors want extra for bigger price swings',
+    explain: <>A 30-year bond has a long duration, so its <P>price</P> swings more. The extra <Y /> for living with that is the term premium.</>,
+  },
+  // ── Deep dive: where returns come from ────────────────────
+  {
+    id: 'return-zero',
+    deck: 'returns',
+    topic: 'Coupon',
+    kind: 'choice',
+    prompt: 'You will hold a bond to maturity and want to be certain of its yield today. Which should you buy?',
+    options: ['A 10% coupon bond', 'A 5% coupon bond', 'A zero-coupon bond'],
+    answer: 2,
+    answerText: 'A zero-coupon bond',
+    explain: <>With no <C>coupons</C> there is nothing to reinvest, so future yields cannot change your return.</>,
+  },
+  {
+    id: 'return-pieces',
+    deck: 'returns',
+    topic: 'Coupon',
+    kind: 'fill',
+    prompt: 'You buy a 5-year, 4% coupon bond for $96 and keep every coupon in a drawer, earning nothing. How much do you gain in total by maturity?',
+    prefix: '$',
+    answer: 24,
+    tolerance: 0.05,
+    answerText: '$24',
+    explain: <>Five <C>coupons</C> of $4 are $20, and the pull from $96 to $100 is $4. Interest on coupons is zero.</>,
+    math: (
+      <EqLine>
+        <span className="num">
+          5 × $4 + ($100 − $96) + $0 = <P>$24</P>
+        </span>
+      </EqLine>
+    ),
+  },
+  {
+    id: 'return-early',
+    deck: 'returns',
+    topic: 'Coupon',
+    kind: 'choice',
+    prompt: 'Yields rise just after you buy a 10-year bond with a duration of 8 years. When are you worse off than you planned?',
+    options: ['If you sell after 2 years', 'If you hold all 10 years', 'Always'],
+    answer: 0,
+    answerText: 'If you sell after 2 years',
+    explain: <>Early on, the drop in <P>price</P> outweighs the better reinvesting. After about 8 years, the duration, the two cancel. Beyond that you are ahead.</>,
+  },
   // ── Deep dive: pull to par ────────────────────────────────
   {
     id: 'premium-drift',

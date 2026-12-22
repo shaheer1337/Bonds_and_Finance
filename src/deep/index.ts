@@ -4,32 +4,16 @@ import { CONVEXITY_DECK } from './convexity.tsx'
 import { CREDIT_DECK } from './credit.tsx'
 import { DURATION_DECK } from './duration.tsx'
 import { PULL_DECK } from './pull.tsx'
+import { RETURNS_DECK } from './returns.tsx'
+import { SENIORITY_DECK } from './seniority.tsx'
+import { TERM_DECK } from './term.tsx'
 import { YIELD_DECK } from './yield.tsx'
 
 /** Deep dives that are built. Each chapter has one per level. */
-export const DECKS: Deck[] = [CREDIT_DECK, YIELD_DECK, DURATION_DECK, PULL_DECK, CONVEXITY_DECK]
+export const DECKS: Deck[] = [CREDIT_DECK, YIELD_DECK, DURATION_DECK, PULL_DECK, SENIORITY_DECK, TERM_DECK, CONVEXITY_DECK, RETURNS_DECK]
 
-/** Deep dives still to come, shown as "coming soon" on their chapter page. */
-export const PLANNED: { chapter: ChapterId; level: number; title: string; blurb: string }[] = [
-  {
-    chapter: 'bond',
-    level: 3,
-    title: 'Who gets paid first?',
-    blurb: 'Seniority and recovery: what bondholders get back when a borrower fails, and why it changes the spread.',
-  },
-  {
-    chapter: 'yield',
-    level: 3,
-    title: 'Why do 2-year and 30-year yields differ?',
-    blurb: 'The yield curve: a different yield for every maturity, and what its shape says.',
-  },
-  {
-    chapter: 'coupon',
-    level: 3,
-    title: 'Where does my return come from?',
-    blurb: 'Coupons, pull to par and reinvesting: the pieces of what a bond really earns.',
-  },
-]
+/** Deep dives still to come, shown as "coming soon" on their chapter page. None right now: every chapter reaches level 3. */
+export const PLANNED: { chapter: ChapterId; level: number; title: string; blurb: string }[] = []
 
 export const levelOf = (deck: Deck) => deck.level ?? 2
 export const DEEPEST = Math.max(...DECKS.map(levelOf), ...PLANNED.map((item) => item.level))

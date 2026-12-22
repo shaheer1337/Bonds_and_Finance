@@ -805,3 +805,79 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
   .chapters { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .chapters button { flex: none; }
 }
+
+/* Level 3: who gets paid first */
+.queue-chart .queue-name, .range-chart .queue-name { font-family: var(--sans); font-size: 16px; fill: #e6e6e6; }
+.queue-chart .queue-sub { fill: #8f8f8f; }
+.queue-chart .queue-value { font-size: 15px; fill: #e6e6e6; }
+.queue-chart .queue-left { fill: #6b6b6b; }
+.queue-chart .queue-owed { fill: #262626; stroke: #6e6e6e; stroke-dasharray: 4 4; }
+.queue-chart .queue-fill.first { fill: var(--blue); }
+.queue-chart .queue-fill.second { fill: var(--teal); }
+.queue-chart .queue-fill.third { fill: var(--gold); }
+.queue-chart .queue-fill.owners { fill: #9a9a9a; }
+.range-chart .range-line { stroke: #6e6e6e; stroke-width: 4; }
+.range-chart circle.range-good { fill: var(--green); }
+.range-chart circle.range-bad { fill: #fc6255; }
+.range-chart text { font-size: 15px; }
+.range-chart text.range-good, .range-chart tspan.range-good { fill: var(--green); }
+.range-chart text.range-bad, .range-chart tspan.range-bad { fill: #fc6255; }
+.range-chart .range-average { stroke: var(--yellow); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.range-chart .range-note { font-size: 13px; }
+
+/* Level 3: the yield curve */
+.term-chart .term-line { fill: none; stroke: var(--yellow); stroke-width: 3; }
+.term-chart .term-plain { fill: none; stroke: #b9b9b9; stroke-width: 2; stroke-dasharray: 6 5; }
+.term-chart .term-short { fill: rgba(88, 196, 221, 0.32); }
+.term-chart .term-mark circle { fill: var(--yellow); stroke: #1c1c1c; stroke-width: 2; }
+.term-chart .term-mark text { font-size: 15px; fill: var(--yellow); paint-order: stroke; stroke: #1c1c1c; stroke-width: 4px; }
+.routes .routes-line { stroke: #6e6e6e; stroke-width: 3; }
+.routes .routes-dot { fill: var(--teal); }
+.routes .routes-name { font-family: var(--sans); font-size: 16px; fill: #e6e6e6; }
+.routes .routes-money { font-size: 15px; fill: var(--teal); }
+.routes .routes-yield { font-size: 15px; fill: var(--yellow); }
+.term-table-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.term-table { border-collapse: collapse; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.term-table th { padding: 6px 20px; color: var(--muted); font-family: var(--sans); font-weight: 500; text-align: right; }
+.term-table td { padding: 6px 20px; text-align: right; }
+.term-table tbody tr { border-top: 1px solid var(--line); }
+.term-table tfoot { opacity: 0; transition: opacity 0.6s var(--ease); }
+.term-table.priced tfoot { opacity: 1; }
+.term-table tfoot tr { border-top: 2px solid #6e6e6e; }
+.play-charts.one-chart { grid-template-rows: 1fr; }
+
+/* Level 3: where returns come from */
+.play-charts.even-charts { grid-template-rows: 1fr 1fr; }
+.return-stack .today-bar, .return-stack .stack-back { fill: var(--teal); }
+.return-stack .stack-pull { fill: var(--gold); }
+.return-stack .stack-coupons { fill: var(--green); }
+.return-stack .stack-interest { fill: var(--blue); }
+.return-stack .stack-total { font-size: 16px; fill: #f3f3f3; }
+.return-stack .stack-label { font-size: 15px; }
+.return-stack .stack-label.back { fill: var(--teal); }
+.return-stack .stack-label.pull { fill: var(--gold); }
+.return-stack .stack-label.coupons { fill: var(--green); }
+.return-stack .stack-label.interest { fill: var(--blue); }
+.horizon-chart .horizon-line { fill: none; stroke: var(--green); stroke-width: 3; }
+.horizon-chart .horizon-promise { stroke: var(--yellow); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.horizon-chart .horizon-promise-label { fill: var(--yellow); }
+.horizon-chart .horizon-balance { stroke: var(--blue); stroke-dasharray: 3 5; }
+.horizon-chart .horizon-dot { fill: var(--blue); }
+.horizon-chart .horizon-balance-label { font-size: 14px; fill: var(--blue); }
+@media (max-width: 760px) {
+  .term-table th, .term-table td { padding: 5px 8px; font-size: 0.85rem; }
+}
+/* Three bars in a lab's lower half: start below the heading, packed closer. */
+.play-cell .spread-stage:has(.spread-row:nth-child(3)) { inset: 22px 0 0; gap: 4px; }
+
+/* Phones: a spread bar takes the full width, under its name and value */
+@media (max-width: 760px) {
+  .spread-stage { padding: 0; }
+  .spread-row { grid-template-columns: 1fr auto; gap: 6px 12px; }
+  .spread-row:not(:has(.spread-name)) { grid-template-columns: 1fr; }
+  .spread-row .spread-track { grid-column: 1 / -1; grid-row: 2; }
+  .ratings { position: static; padding: 8px 0 16px; gap: 6px; }
+  .rating-row { grid-template-columns: 3rem 1fr; gap: 2px 10px; }
+  .rating-odds { grid-column: 2; font-size: 0.75rem; }
+  .rating-split { gap: 16px; }
+}

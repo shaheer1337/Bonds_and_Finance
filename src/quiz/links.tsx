@@ -1,4 +1,5 @@
 import { duration, modifiedDuration, price } from '../bond/curve.ts'
+import { creditSpread } from '../bond/credit.ts'
 import { usd } from '../format.ts'
 import type { Question } from './questions.tsx'
 
@@ -20,6 +21,10 @@ const CHEAP = { ...TEN, yieldPct: 6 }
 const at6 = (terms: typeof TEN) => usd(price({ ...terms, yieldPct: 6 }), 2)
 const years = (terms: typeof TEN) => duration(terms).toFixed(2)
 const nextYear = price({ ...CHEAP, years: 9 })
+
+const RICH = { ...TEN, couponPct: 8 }
+const solidJunior = creditSpread({ safePct: 4, defaultPct: 1, recovery: 0 })
+const shakySenior = creditSpread({ safePct: 4, defaultPct: 10, recovery: 50 })
 
 export const LINKS: LinkQuestion[] = [
   {
@@ -117,6 +122,54 @@ export const LINKS: LinkQuestion[] = [
     answer: 0,
     answerText: 'it almost disappears',
     explain: 'The bend comes from payments far in the future. With only 2 years left there are none, so the curve is close to a straight line and the rule works well.',
+  },
+  {
+    id: 'link-credit-seniority',
+    topic: 'Credit',
+    kind: 'choice',
+    joins: ['Credit risk', 'Seniority'],
+    at: { credit: 'lab', seniority: 'spread' },
+    prompt: 'A solid company has a 1% chance of default; a shaky one has 10%. Could the solid one\'s junior bond have a narrower spread than the shaky one\'s senior bond?',
+    options: ['Yes, both the chance and the recovery count', 'No, junior bonds always have wider spreads'],
+    answer: 0,
+    answerText: 'yes, both the chance and the recovery count',
+    explain: `Seniority ranks the bonds of one company. Across companies, the chance of default matters too: 1% with nothing back is a spread of ${solidJunior.toFixed(2)}%, while 10% with $50 back is ${shakySenior.toFixed(2)}%.`,
+  },
+  {
+    id: 'link-yield-term',
+    topic: 'Yield',
+    kind: 'choice',
+    joins: ['Yield to maturity', 'Curve'],
+    at: { yield: 'lab', term: 'price' },
+    prompt: 'The yield curve slopes up. Two fairly priced 10-year bonds have 2% and 10% coupons. Which has the higher yield to maturity?',
+    options: ['The 2% coupon bond', 'The 10% coupon bond', 'They are equal: same maturity'],
+    answer: 0,
+    answerText: 'the 2% coupon bond',
+    explain: 'Yield to maturity blends the curve, weighted by where the money sits. Small coupons leave more weight at year 10, where yields are highest. So a higher yield does not make it the better deal.',
+  },
+  {
+    id: 'link-duration-returns',
+    topic: 'Coupon',
+    kind: 'choice',
+    joins: ['Duration', 'Returns'],
+    at: { duration: 'lab', returns: 'horizon' },
+    prompt: 'You need your money in exactly 8 years and want yield moves to cancel out. Which 5% coupon bond fits best?',
+    options: ['One that matures in 8 years', 'One with a duration of 8 years', 'One that matures in 30 years'],
+    answer: 1,
+    answerText: 'one with a duration of 8 years',
+    explain: 'At the duration, the change in price and the change in interest on coupons cancel. An 8-year coupon bond has a shorter duration than that, so your result would still depend on reinvesting.',
+  },
+  {
+    id: 'link-pull-returns',
+    topic: 'Coupon',
+    kind: 'choice',
+    joins: ['Pull to par', 'Returns'],
+    at: { pull: 'lab', returns: 'pieces' },
+    prompt: `You pay ${usd(price(RICH), 2)} for a 10-year, 8% bond at a 5% yield, and only get $100 back. If yields stay put, what do you earn a year?`,
+    options: ['Less than 5%, because of the loss', 'Exactly 5%', '8%, the coupon'],
+    answer: 1,
+    answerText: 'exactly 5%',
+    explain: 'The pull to par is a loss here, but the price was set with that in mind. The bigger coupons make up for it, leaving the 5% yield.',
   },
 ]
 
