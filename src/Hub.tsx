@@ -16,12 +16,14 @@ export function Hub({
   onReplay,
   onOpen,
   onQuiz,
+  onChapter,
 }: {
   chapter: ChapterId
   finished: Set<string>
   onReplay: () => void
   onOpen: (deckId: string) => void
   onQuiz: (deckId: string) => void
+  onChapter: (chapter: ChapterId) => void
 }) {
   const info = CHAPTERS.find((item) => item.id === chapter)!
   const scenes = SCENES.filter((scene) => scene.chapter === chapter)
@@ -62,6 +64,8 @@ export function Hub({
           const title = deck?.title ?? planned?.title
           const blurb = deck?.blurb ?? planned?.blurb
           const waiting = blockers(level, finished)
+          // This level is open but not built here: point to the chapters where it is ready.
+          const ready = !deck && open ? DECKS.filter((item) => levelOf(item) === level) : []
           return (
             <div key={level} className="hub-card soon" aria-disabled="true">
               <span className="hub-kicker">
@@ -75,6 +79,11 @@ export function Hub({
                   {waiting.map((item) => chapterName(item.chapter)).join(', ')}.
                 </span>
               ) : null}
+              {ready.map((item) => (
+                <button key={item.id} type="button" onClick={() => onChapter(item.chapter)}>
+                  Level {level} is open in {chapterName(item.chapter)}
+                </button>
+              ))}
             </div>
           )
         })}
@@ -82,7 +91,8 @@ export function Hub({
 
       <div className="depth" aria-label="How deep each chapter goes">
         <span className="depth-title">Depth so far</span>
-        {CHAPTERS.map((item) => (
+        {/* Play is a playground, not a topic, so it has no levels. */}
+        {CHAPTERS.filter((item) => ladderFor(item.id).length > 0).map((item) => (
           <div key={item.id} className={`depth-row${item.id === chapter ? ' here' : ''}`}>
             <span className="depth-name">{item.label}</span>
             <span className="depth-pips">

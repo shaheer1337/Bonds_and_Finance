@@ -186,8 +186,14 @@ const scenes: Scene[] = [
       ),
       () => (
         <>
-          Price that average like a safe payment: {usd(expectedPayment(SHAKY), 0)} ÷ <Y>1.04</Y> ={' '}
-          <P>{usd(creditPrice(SHAKY), 2)}</P>.
+          But that {usd(expectedPayment(SHAKY), 0)} is a year away. Money in a safe bond earns {pct(SAFE, 0)}, so each $1 today
+          becomes <Y>$1.04</Y> by then: multiply by 1.04.
+        </>
+      ),
+      () => (
+        <>
+          To come back from next year to today, undo it: divide by <Y>1.04</Y>. {usd(expectedPayment(SHAKY), 0)} ÷{' '}
+          <Y>1.04</Y> = <P>{usd(creditPrice(SHAKY), 2)}</P>, the amount that would grow into {usd(expectedPayment(SHAKY), 0)}.
         </>
       ),
       () => (
@@ -206,6 +212,11 @@ const scenes: Scene[] = [
         </EqLine>
         <EqLine on={beat >= 1}>
           <span className="num">
+            <P>today</P> × <Y>1.04</Y> = $94 next year
+          </span>
+        </EqLine>
+        <EqLine on={beat >= 2}>
+          <span className="num">
             <P />
             <Op>=</Op>
             <Frac top="$94" bottom={<Y>1.04</Y>} />
@@ -213,7 +224,7 @@ const scenes: Scene[] = [
             <P>{usd(creditPrice(SHAKY), 2)}</P>
           </span>
         </EqLine>
-        <EqLine on={beat >= 2}>
+        <EqLine on={beat >= 3}>
           <span className="num">
             <Y />
             <Op>=</Op>
@@ -224,7 +235,7 @@ const scenes: Scene[] = [
         </EqLine>
       </>
     ),
-    visual: ({ beat }) => <OutcomeChart credit={SHAKY} show={{ risk: true, recovery: true, expected: true, price: beat >= 1 }} />,
+    visual: ({ beat }) => <OutcomeChart credit={SHAKY} show={{ risk: true, recovery: true, expected: true, price: beat >= 2 }} />,
   },
   {
     id: 'spread',

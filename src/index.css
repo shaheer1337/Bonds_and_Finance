@@ -566,7 +566,8 @@ button.link:hover { color: var(--ink); text-decoration: underline; transform: no
 button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
 .hub-card.deep { border-color: rgba(255, 225, 74, 0.45); }
 .hub-card.deep .hub-kicker { color: var(--yellow); }
-.hub-card.soon { opacity: 0.55; border-style: dashed; }
+.hub-card.soon { border-style: dashed; }
+.hub-card.soon > span, .hub-card.soon > strong { opacity: 0.55; }
 .hub-quiz { margin-top: 22px; }
 .deep-kicker { margin: 0 0 2px; color: var(--yellow); }
 .slider.tone-price .slider-box { width: 7ch; }
@@ -771,3 +772,36 @@ button.hub-card:hover { border-color: #5a5a5a; background: #262626; }
 .maker-price { font-family: var(--mono); font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 .maker-says { color: #d6d6d6; font-size: 1.15rem; }
 .maker-panel { display: flex; flex-direction: column; gap: 12px; animation: rise 0.4s var(--ease); }
+
+/* The rule's name on the chart, and where 1% ÷ 1.05 comes from */
+.curve-chart .rule-name { font-size: 15px; font-weight: 600; fill: var(--purple); }
+.guess-bars .tone-yield rect { fill: var(--yellow); opacity: 0.8; }
+.guess-bars .tone-yield rect.divisor-extra { fill: #fc6255; opacity: 1; }
+.curve-chart .est-tag { paint-order: stroke; stroke: #1c1c1c; stroke-width: 5px; }
+.guess-bars .divisor-note { font-size: 17px; fill: #fc6255; }
+.hub-card.soon button { margin-top: 4px; }
+
+/* Optional question joining two dives: a card in the empty corner by the title; under the slide on phones */
+.link-prompt { position: fixed; right: 24px; top: 62px; z-index: 5; width: 310px; max-height: calc(100dvh - 190px); overflow-y: auto; padding: 16px 18px; border: 1px solid rgba(255, 225, 74, 0.45); border-radius: 18px; background: #222; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: rise 0.5s var(--ease); }
+.link-prompt.open { width: min(400px, calc(100vw - 28px)); }
+.link-prompt .kicker { margin: 0 0 6px; color: var(--yellow); }
+.link-prompt.offer { padding: 10px 16px 12px; }
+.link-prompt.offer .link-actions { margin-top: 0; }
+.link-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.link-actions button, .link-prompt .check { padding: 5px 14px; min-height: 34px; font-size: 0.9rem; }
+.link-prompt .quiz-prompt { margin: 0 0 12px; font-size: 1.05rem; line-height: 1.4; }
+.link-prompt .option { padding: 8px 14px; font-size: 0.95rem; }
+.link-prompt .check { margin-top: 12px; }
+.link-prompt .feedback { margin-top: 12px; padding: 12px 14px; }
+.link-prompt .feedback p { font-size: 0.95rem; }
+@media (max-width: 760px) {
+  .link-prompt, .link-prompt.open { position: static; width: auto; max-height: none; margin: 12px 14px 24px; box-shadow: none; }
+}
+
+/* Phones: name and bond maker on one line, chapters in a row that scrolls sideways */
+@media (max-width: 760px) {
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand, .nav-maker { white-space: nowrap; }
+  .chapters { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chapters button { flex: none; }
+}

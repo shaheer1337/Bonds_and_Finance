@@ -104,7 +104,7 @@ export function Quiz({
   )
 }
 
-function QuestionCard({
+export function QuestionCard({
   question,
   result,
   onAnswer,

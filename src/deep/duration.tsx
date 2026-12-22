@@ -1,7 +1,7 @@
 import { fromTerms } from '../bond/maker.ts'
 import { couponForDuration, duration, estimate, modifiedDuration, payments, price } from '../bond/curve.ts'
 import type { Terms } from '../bond/curve.ts'
-import { factor, usd } from '../format.ts'
+import { usd } from '../format.ts'
 import { useSmooth } from '../anim.ts'
 import { CurveChart } from '../stage/CurveChart.tsx'
 import { C, F, M, P, Y } from '../stage/Formula.tsx'
@@ -86,6 +86,46 @@ function GuessBars({ terms, show }: { terms: Terms; show: number }) {
           </g>
         )
       })}
+    </svg>
+  )
+}
+
+/**
+ * Where 1% ÷ 1.05 comes from: what one year of waiting divides by, before and
+ * after the rise, drawn to true scale. The extra 0.01 is a slice of 1.05, not of 1.
+ */
+function DivisorBars({ terms, share }: { terms: Terms; share: boolean }) {
+  const eased = useSmooth({ share: share ? 1 : 0 })
+  const before = 1 + terms.yieldPct / 100
+  const L = 150
+  const scale = (GW - L - 110) / (before + 0.01)
+  const rows = [
+    { name: `at ${pct(terms.yieldPct, 0)}`, value: before },
+    { name: `at ${pct(terms.yieldPct + 1, 0)}`, value: before + 0.01 },
+  ]
+  return (
+    <svg className="chart guess-bars" viewBox={`0 0 ${GW} 230`} role="img" aria-label={`One year of waiting divides by ${before.toFixed(2)} before the rise and ${(before + 0.01).toFixed(2)} after it, which is ${perYear(terms).toFixed(2)}% more.`}>
+      <text className="guess-axis" x={L} y={18}>
+        One year of waiting divides by
+      </text>
+      {rows.map((row, i) => {
+        const y = 34 + i * GROW
+        return (
+          <g key={row.name} className="guess-row tone-yield">
+            <text className="guess-name" x={L - 14} y={y + GROW / 2 - 2} textAnchor="end">
+              {row.name}
+            </text>
+            <rect x={L} y={y + 12} width={before * scale} height={GROW - 28} />
+            {i === 1 ? <rect className="divisor-extra" x={L + before * scale} y={y + 12} width={0.01 * scale} height={GROW - 28} /> : null}
+            <text className="guess-value" x={L + row.value * scale + 10} y={y + GROW / 2 + 4}>
+              {row.value.toFixed(2)}
+            </text>
+          </g>
+        )
+      })}
+      <text className="divisor-note" x={L + (before + 0.01) * scale} y={196} textAnchor="end" opacity={eased.share}>
+        the extra 0.01 ÷ {before.toFixed(2)} = {perYear(terms).toFixed(2)}% more
+      </text>
     </svg>
   )
 }
@@ -235,8 +275,14 @@ const scenes: Scene[] = [
       ),
       ({ terms }) => (
         <>
-          A 1% rise does not take a full 1% off each year of waiting. Each year now divides by 1.06 instead of 1.05, which
-          takes off about 1% ÷ {factor(terms.yieldPct)} = {perYear(terms).toFixed(2)}%.
+          Look at one year of waiting. At {pct(terms.yieldPct, 0)}, it divides a payment by <Y>1.05</Y>. At{' '}
+          {pct(terms.yieldPct + 1, 0)}, it divides by <Y>1.06</Y>. The divider grew by 0.01, and 0.01 is the 1% rise.
+        </>
+      ),
+      ({ terms }) => (
+        <>
+          But it grew from 1.05, not from 1. As a share, that is 0.01 ÷ <Y>1.05</Y> = {perYear(terms).toFixed(2)}%. So each
+          year of waiting takes off about {perYear(terms).toFixed(2)}%, not a full 1%.
         </>
       ),
       ({ terms }) => (
@@ -263,13 +309,15 @@ const scenes: Scene[] = [
     ],
     // The guesses first, as bars; then the rule moves onto the chart as a line, then the move and its readout.
     visual: ({ beat, terms, aux }) =>
-      beat < 3 ? (
-        <GuessBars terms={terms} show={beat >= 2 ? 3 : 2} />
+      beat === 1 || beat === 2 ? (
+        <DivisorBars terms={terms} share={beat === 2} />
+      ) : beat < 4 ? (
+        <GuessBars terms={terms} show={beat >= 3 ? 3 : 2} />
       ) : (
-        <CurveChart terms={terms} tangent={{ shift: beat >= 4 ? aux : 0 }} />
+        <CurveChart terms={terms} tangent={{ shift: beat >= 5 ? aux : 0 }} />
       ),
-    corner: (ctx) => (ctx.beat >= 4 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
-    controls: (ctx) => (ctx.beat >= 4 ? shiftSlider(ctx) : null),
+    corner: (ctx) => (ctx.beat >= 5 ? <MoveReadout terms={ctx.terms} shift={ctx.aux} /> : null),
+    controls: (ctx) => (ctx.beat >= 5 ? shiftSlider(ctx) : null),
   },
   {
     id: 'bend',

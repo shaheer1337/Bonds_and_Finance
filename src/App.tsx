@@ -2,18 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Terms } from './bond/curve.ts'
 import { YIELD_MAX } from './bond/curve.ts'
 import { deckById, deckFor, PLANNED } from './deep/index.ts'
-
-const SAVED = 'plain-bond.finished'
-const loadFinished = () => {
-  try {
-    return new Set<string>(JSON.parse(localStorage.getItem(SAVED) ?? '[]'))
-  } catch {
-    return new Set<string>()
-  }
-}
 import { Hub } from './Hub.tsx'
 import { Maker } from './Maker.tsx'
 import type { Design } from './bond/maker.ts'
+import { addTo, loadSet, SAVED } from './progress.ts'
+import { LinkPrompt } from './quiz/LinkPrompt.tsx'
+import { linksFor } from './quiz/links.tsx'
 import { QUESTIONS } from './quiz/questions.tsx'
 import { Quiz } from './quiz/Quiz.tsx'
 import { Smoothed } from './stage/Smoothed.tsx'
@@ -60,27 +54,21 @@ export default function App() {
   const [deck, setDeck] = useState(MAIN)
   const [index, setIndex] = useState(0)
   const [step, setStep] = useState(0)
-  const [reached, setReached] = useState<Record<string, number>>({ [MAIN]: 0 })
+  // The intro is remembered between visits, so coming back opens on the chapters, not slide one.
+  const [introDone] = useState(() => loadSet(SAVED.intro).has(MAIN) || loadSet(SAVED.dives).size > 0)
+  const [reached, setReached] = useState<Record<string, number>>({ [MAIN]: introDone ? MAIN_LAST : 0 })
   const [visit, setVisit] = useState(0)
   const [terms, setTerms] = useState<Terms>(() => arrive(START, SCENES[0], 0))
   const [aux, setAuxState] = useState(0)
-  const [view, setView] = useState<View>({ kind: 'deck' })
+  const [view, setView] = useState<View>(introDone ? { kind: 'hub', chapter: 'bond' } : { kind: 'deck' })
   /** The visit on which the scene's opening animation finished. */
   const [doneVisit, setDoneVisit] = useState(-1)
   /** Deep dives read to the end, kept between visits; they open the next level. */
-  const [finishedDecks, setFinishedDecks] = useState(loadFinished)
-  const finishDeck = useCallback((id: string) => {
-    setFinishedDecks((current) => {
-      if (current.has(id)) return current
-      const next = new Set(current).add(id)
-      try {
-        localStorage.setItem(SAVED, JSON.stringify([...next]))
-      } catch {
-        // Private windows may refuse storage; progress then lasts for this visit only.
-      }
-      return next
-    })
-  }, [])
+  const [finishedDecks, setFinishedDecks] = useState(() => loadSet(SAVED.dives))
+  const finishDeck = useCallback((id: string) => setFinishedDecks((current) => addTo(SAVED.dives, current, id)), [])
+  /** Answered questions that join two dives; they are not offered again. */
+  const [answered, setAnswered] = useState(() => loadSet(SAVED.links))
+  const answerLink = useCallback((id: string) => setAnswered((current) => addTo(SAVED.links, current, id)), [])
 
   const scenes = scenesOf(deck)
   const last = scenes.length - 1
@@ -103,7 +91,12 @@ export default function App() {
     setTerms((current) => arrive(current, list[at], nextStep))
     const start = list[at].aux
     if (start != null) setAuxState(start)
-  }, [])
+    // Reaching the last slide is what counts, however you leave it: Finish, the quiz, the bond maker or the menu.
+    if (at === list.length - 1) {
+      if (nextDeck === MAIN) addTo(SAVED.intro, new Set(), MAIN)
+      else finishDeck(nextDeck)
+    }
+  }, [finishDeck])
 
   const openHub = useCallback((chapter: ChapterId) => setView({ kind: 'hub', chapter }), [])
 
@@ -121,7 +114,7 @@ export default function App() {
       finishDeck(deepDeck.id)
       openHub(deepDeck.chapter)
     } else {
-      go(MAIN, 0)
+      openHub('bond')
     }
   }, [step, go, index, last, scene, deck, deepDeck, openHub, finishDeck])
 
@@ -166,19 +159,30 @@ export default function App() {
   const corner = scene.corner?.(ctx) != null ? <Smoothed terms={terms}>{(eased) => scene.corner?.({ ...ctx, terms: eased })}</Smoothed> : null
   const veil = veiled ? ' veiled' : ''
   const atEnd = index === last
+  // Offered on a dive's slide once all of it is on screen, so it never cuts in on an explanation.
+  const links = deepDeck && !veiled && step === stepCount(scene) - 1 ? linksFor(deck, scene.id, finishedDecks, answered) : []
 
-  const currentChapter = view.kind === 'hub' ? view.chapter : view.kind === 'deck' ? scene.chapter : null
+  // While the intro runs again, Intro is the one lit, not the chapter it is passing through.
+  const currentChapter = view.kind === 'hub' ? view.chapter : view.kind === 'deck' && (inDeep || scene.chapter === 'play') ? scene.chapter : null
   const quizDeck = view.kind === 'quiz' ? view.deck : null
   const quizList = quizDeck ? QUESTIONS.filter((q) => q.deck === quizDeck) : QUESTIONS.filter((q) => !q.deck)
 
   return (
     <div className="deck">
       <header className="top">
-        <button className="brand" type="button" onClick={() => go(MAIN, 0)}>
+        <button className="brand" type="button" onClick={() => (finished ? openHub('bond') : go(MAIN, 0))}>
           Plain Bond
         </button>
         {finished ? (
           <nav className="chapters" aria-label="Chapters">
+            <button
+              type="button"
+              className="nav-intro"
+              aria-current={view.kind === 'deck' && !inDeep && scene.chapter !== 'play' ? 'true' : undefined}
+              onClick={() => go(MAIN, 0)}
+            >
+              Intro
+            </button>
             {CHAPTERS.map((chapter) => (
               <button
                 key={chapter.id}
@@ -237,6 +241,7 @@ export default function App() {
             onReplay={() => go(MAIN, SCENES.findIndex((item) => item.chapter === view.chapter))}
             onOpen={(id) => go(id, 0)}
             onQuiz={(id) => openQuiz(id)}
+            onChapter={openHub}
           />
         </main>
       ) : (
@@ -273,6 +278,9 @@ export default function App() {
               </div>
               {controls ? <div className={`controls${veil}`}>{controls}</div> : null}
             </div>
+            {deepDeck && !veiled && step === stepCount(scene) - 1 ? (
+              <LinkPrompt key={`${deck}-${scene.id}-${visit}`} links={links} onAnswered={answerLink} />
+            ) : null}
           </main>
 
           <footer className="dock">
@@ -323,7 +331,7 @@ export default function App() {
               )}
             </div>
             <button type="button" className="dock-btn pill-fill" onClick={next}>
-              {atEnd ? (inDeep ? 'Finish' : 'Start over') : 'Next'}
+              {atEnd ? (inDeep ? 'Finish' : 'Go deeper') : 'Next'}
             </button>
           </footer>
         </>

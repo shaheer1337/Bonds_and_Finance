@@ -356,8 +356,26 @@ export function CurveChart({
               actY += above ? -push : push
               estY += above ? push : -push
             }
+            // The line's name runs along it, on the side away from the move; it fades across as the move changes sign.
+            const tilt = (Math.atan2(yOf(along(b)) - yOf(along(a)), xOf(b) - xOf(a)) * 180) / Math.PI
+            const leftSide = Math.min(1, Math.max(0, eased.shift + 0.5))
+            const names = [
+              { y: (a + eased.yieldPct) / 2, opacity: leftSide },
+              { y: (b + eased.yieldPct) / 2, opacity: 1 - leftSide },
+            ]
             return (
               <g opacity={eased.tangent}>
+                {names.map((spot, k) => (
+                  <text
+                    key={k}
+                    className="rule-name"
+                    opacity={spot.opacity}
+                    textAnchor="middle"
+                    transform={`translate(${xOf(spot.y)} ${yOf(along(spot.y))}) rotate(${tilt}) translate(0 20)`}
+                  >
+                    the rule
+                  </text>
+                ))}
                 <g clipPath={`url(#${clip})`}>
                   <line className="tangent-line" x1={xOf(a)} x2={xOf(b)} y1={yOf(along(a))} y2={yOf(along(b))} />
                   {eased.bend > 0.01 ? <path className="bend-line" d={bentPath} opacity={eased.bend} /> : null}

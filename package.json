@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "deploy": "npm test && npm run build && node scripts/deploy.mjs",
     "test": "vitest run"
   },
   "dependencies": {
